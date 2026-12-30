@@ -177,7 +177,27 @@ export function createMockRoundtableService(
     ]
   }
 
+  const restoreUndoWindows = () => {
+    for (const table of snapshot.tables) {
+      const decision = table.conversation.decision
+      if (decision?.status !== 'pending' || decision.undoExpiresAt === undefined) {
+        continue
+      }
+      const remainingMs = decision.undoExpiresAt - now()
+      if (remainingMs <= 0) {
+        settleDecision(table.id)
+        continue
+      }
+      const timer = setTimeout(() => {
+        undoTimers.delete(table.id)
+        settleDecision(table.id)
+      }, remainingMs)
+      undoTimers.set(table.id, timer)
+    }
+  }
+
   persist()
+  restoreUndoWindows()
 
   return {
     async listTables(query) {
@@ -387,8 +407,9 @@ export function createMockRoundtableService(
         clearTimeout(timer)
         undoTimers.delete(tableId)
       }
+      settleDecision(tableId)
       const table = getTableOrThrow(tableId)
-      const next = withConversation(table, undoOpenDecision(table.conversation))
+      const next = withConversation(table, undoOpenDecision(table.conversation, now()))
       replaceTable(next)
       return next
     },

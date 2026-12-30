@@ -243,7 +243,9 @@ export function interject(
   }
 
   const frozen = freezeLiveDiscussion(state)
-  const continuedTurns = remainingDiscussionTurns(frozen.pendingTurns)
+  const queuedTurns =
+    frozen.pendingTurns.length > 0 ? frozen.pendingTurns : frozen.pausedTurns
+  const continuedTurns = remainingDiscussionTurns(queuedTurns)
   const withUser = appendMessage(
     {
       ...frozen,
@@ -405,15 +407,19 @@ export function chooseOpenDecision(
   }
 }
 
-export function undoOpenDecision(state: ConversationState): ConversationState {
+export function undoOpenDecision(
+  state: ConversationState,
+  now: number,
+): ConversationState {
   if (!state.decision) {
     return state
   }
 
+  const decision = undoDecisionChoice(state.decision, now)
   return {
     ...state,
-    phase: 'awaitingDecision',
-    decision: undoDecisionChoice(state.decision),
+    phase: decision.status === 'open' ? 'awaitingDecision' : 'idle',
+    decision,
   }
 }
 

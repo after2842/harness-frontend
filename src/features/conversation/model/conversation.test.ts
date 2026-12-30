@@ -11,6 +11,7 @@ import {
   visibleReplyAfterInterjection,
 } from './conversation'
 import { chooseOpenDecision, undoOpenDecision } from './conversation'
+import { UNDO_WINDOW_MS } from '@/lib/constants'
 import type { ConversationState, Decision, Discussion } from '@/services/types'
 
 const NOW = '2026-03-12T12:00:00.000Z'
@@ -212,8 +213,42 @@ describe('conversation state machine', () => {
       { kind: 'option', optionId: 'opt_waitlist' },
       1_000,
     )
-    const undone = undoOpenDecision(pending)
+    const undone = undoOpenDecision(pending, 1_000)
     expect(undone.decision?.status).toBe('open')
     expect(undone.phase).toBe('awaitingDecision')
+  })
+
+  it('does not undo a choice after the undo window expires', () => {
+    const state: ConversationState = {
+      ...createEmptyConversation(['maya']),
+      phase: 'awaitingDecision',
+      botsArrived: true,
+      decision: openDecision(),
+    }
+    const pending = chooseOpenDecision(
+      state,
+      { kind: 'option', optionId: 'opt_waitlist' },
+      1_000,
+    )
+    const expired = undoOpenDecision(pending, 1_000 + UNDO_WINDOW_MS)
+    expect(expired.decision?.status).toBe('resolved')
+    expect(expired.phase).toBe('idle')
+  })
+
+  it('keeps a stopped discussion after the user sends a chat message', () => {
+    const stopped = stopConversation(discussingState())
+    expect(stopped.pausedTurns.length).toBeGreaterThan(0)
+
+    const next = interject(stopped, 'Can we keep Friday?', NOW)
+    expect(visibleReplyAfterInterjection(next.timeline, 'Can we keep Friday?')).toBe(
+      true,
+    )
+    expect(next.pendingTurns[0]?.kind).toBe('startDiscussion')
+
+    const continued = runPendingTurns(next, NOW)
+    const continuedDiscussion = Object.values(continued.discussions).find(
+      (discussion) => discussion.id !== 'disc_live',
+    )
+    expect(continuedDiscussion?.lines.some((line) => line.botId === 'theo')).toBe(true)
   })
 })

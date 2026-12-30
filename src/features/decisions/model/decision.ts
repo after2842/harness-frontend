@@ -27,9 +27,13 @@ export function startUndoWindow(
   }
 }
 
-export function undoDecisionChoice(decision: Decision): Decision {
+export function undoDecisionChoice(decision: Decision, now: number): Decision {
   if (decision.status !== 'pending') {
     return decision
+  }
+
+  if (!isUndoWindowOpen(decision, now)) {
+    return resolveDecision(decision, now)
   }
 
   return openDecision(decision)

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { STORAGE_KEY } from '@/lib/constants'
+import { STORAGE_KEY, UNDO_WINDOW_MS } from '@/lib/constants'
 import { createLocalStorage, createMemoryStorage } from './storage'
 import { createMockRoundtableService } from './mockRoundtableService'
 import { createSeedSnapshot } from './seed'
@@ -122,6 +122,24 @@ describe('mock Roundtable service', () => {
 
     const reloaded = createMockRoundtableService({ storage: createLocalStorage() })
     expect((await reloaded.getTable('table_hiring'))?.title).toBe('First hire')
+  })
+
+  it('does not undo a restored choice after the undo window expires', async () => {
+    let current = 1_000
+    const storage = createMemoryStorage(createSeedSnapshot())
+    const first = createMockRoundtableService({
+      storage,
+      now: () => current,
+    })
+    await first.chooseDecision('table_launch', 'opt_waitlist')
+
+    current = 1_000 + UNDO_WINDOW_MS
+    const reloaded = createMockRoundtableService({
+      storage,
+      now: () => current,
+    })
+    const afterUndo = await reloaded.undoDecision('table_launch')
+    expect(afterUndo.conversation.decision?.status).toBe('resolved')
   })
 
   it('does not let a removed bot reply', async () => {

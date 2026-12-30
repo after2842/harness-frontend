@@ -25,6 +25,11 @@ describe('decision undo window', () => {
 
   it('restores an open decision when the choice is undone', () => {
     const pending = startUndoWindow(decision, { kind: 'custom', text: 'Waitlist' }, 0)
-    expect(undoDecisionChoice(pending).status).toBe('open')
+    expect(undoDecisionChoice(pending, 1_000).status).toBe('open')
+  })
+
+  it('resolves an expired choice instead of undoing it', () => {
+    const pending = startUndoWindow(decision, { kind: 'option', optionId: 'opt_1' }, 0)
+    expect(undoDecisionChoice(pending, UNDO_WINDOW_MS).status).toBe('resolved')
   })
 })
