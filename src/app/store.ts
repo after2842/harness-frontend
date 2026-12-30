@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Bot, RoundtableService, Table, TableListItem } from '@/services'
+import type { Bot, BotDraft, RoundtableService, Table, TableListItem } from '@/services'
 
 type TableLoadState = {
   table: Table | null
@@ -23,6 +23,12 @@ type RoundtableStore = {
   renameTable: (tableId: string, title: string) => Promise<Table>
   deleteTable: (tableId: string) => Promise<void>
   refreshTable: (tableId: string) => Promise<void>
+  addBot: (tableId: string, botId: string) => Promise<void>
+  replaceBot: (tableId: string, fromBotId: string, toBotId: string) => Promise<void>
+  removeBot: (tableId: string, botId: string) => Promise<void>
+  createBot: (draft: BotDraft, tableId?: string) => Promise<Bot>
+  editBot: (botId: string, draft: BotDraft) => Promise<void>
+  askOnlyBot: (tableId: string, botId: string | null) => Promise<void>
 }
 
 const emptyLoad = (): TableLoadState => ({
@@ -171,6 +177,91 @@ export const useRoundtableStore = create<RoundtableStore>((set, get) => ({
   async refreshTable(tableId) {
     await get().loadTable(tableId)
     await get().loadCatalog()
+  },
+
+  async addBot(tableId, botId) {
+    const service = get().service
+    if (!service) {
+      return
+    }
+    const table = await service.addBot(tableId, botId)
+    await get().loadCatalog()
+    set({
+      tableLoads: {
+        ...get().tableLoads,
+        [tableId]: { table, loading: false, error: null, missing: false },
+      },
+    })
+  },
+
+  async replaceBot(tableId, fromBotId, toBotId) {
+    const service = get().service
+    if (!service) {
+      return
+    }
+    const table = await service.replaceBot(tableId, fromBotId, toBotId)
+    await get().loadCatalog()
+    set({
+      tableLoads: {
+        ...get().tableLoads,
+        [tableId]: { table, loading: false, error: null, missing: false },
+      },
+    })
+  },
+
+  async removeBot(tableId, botId) {
+    const service = get().service
+    if (!service) {
+      return
+    }
+    const table = await service.removeBot(tableId, botId)
+    await get().loadCatalog()
+    set({
+      tableLoads: {
+        ...get().tableLoads,
+        [tableId]: { table, loading: false, error: null, missing: false },
+      },
+    })
+  },
+
+  async createBot(draft, tableId) {
+    const service = get().service
+    if (!service) {
+      throw new Error('Roundtable service is not ready')
+    }
+    const bot = await service.createBot(draft, tableId)
+    await get().loadCatalog()
+    if (tableId) {
+      await get().loadTable(tableId)
+    }
+    return bot
+  },
+
+  async editBot(botId, draft) {
+    const service = get().service
+    if (!service) {
+      return
+    }
+    await service.editBot(botId, draft)
+    await get().loadCatalog()
+    const tableId = get().currentTableId
+    if (tableId) {
+      await get().loadTable(tableId)
+    }
+  },
+
+  async askOnlyBot(tableId, botId) {
+    const service = get().service
+    if (!service) {
+      return
+    }
+    const table = await service.askOnlyBot({ tableId, botId })
+    set({
+      tableLoads: {
+        ...get().tableLoads,
+        [tableId]: { table, loading: false, error: null, missing: false },
+      },
+    })
   },
 }))
 

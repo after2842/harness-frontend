@@ -64,7 +64,10 @@ export function botsForTable(table: Table, bots: Bot[]): Bot[] {
   return botsForIds(table.botIds, bots)
 }
 
-export function tablesWhereBotSits(tables: Table[], botId: string): Table[] {
+export function tablesWhereBotSits(
+  tables: Array<Pick<Table, 'botIds' | 'title'>>,
+  botId: string,
+): Array<Pick<Table, 'botIds' | 'title'>> {
   return tables.filter((table) => table.botIds.includes(botId))
 }
 
