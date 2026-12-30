@@ -8,6 +8,8 @@ export function FirstRunPage() {
   const navigate = useNavigate()
   const tables = useRoundtableStore((state) => state.tables)
   const catalogLoading = useRoundtableStore((state) => state.catalogLoading)
+  const catalogError = useRoundtableStore((state) => state.catalogError)
+  const loadCatalog = useRoundtableStore((state) => state.loadCatalog)
   const createTable = useRoundtableStore((state) => state.createTable)
 
   useEffect(() => {
@@ -15,6 +17,22 @@ export function FirstRunPage() {
       void navigate('/tables', { replace: true })
     }
   }, [catalogLoading, navigate, tables.length])
+
+  if (catalogError) {
+    return (
+      <main className="flex min-h-dvh flex-col items-center justify-center px-6 text-center">
+        <h1 className="font-display text-title">We couldn’t load your tables</h1>
+        <p className="mt-2 text-muted">{catalogError}</p>
+        <button
+          type="button"
+          className="mt-6 min-h-tap rounded-full bg-ink px-5 text-on-ink"
+          onClick={() => void loadCatalog()}
+        >
+          Try again
+        </button>
+      </main>
+    )
+  }
 
   if (catalogLoading || tables.length > 0) {
     return <main className="min-h-dvh bg-bg" />

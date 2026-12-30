@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
-import { Link } from 'react-router'
 import { BotAvatar } from '@/features/bots'
-import { Button } from '@/components/ui'
+import { ButtonLink } from '@/components/ui'
 import { Brand } from '@/app/layout/Brand'
 import { useRoundtableStore } from '@/app/useRoundtableStore'
 
@@ -33,13 +32,13 @@ export function NotFoundPage() {
           It may have been deleted, or the link is wrong.
         </p>
         {first ? (
-          <Link to={`/tables/${first.id}`} className="mt-6">
-            <Button variant="primary">Open {first.title}</Button>
-          </Link>
+          <ButtonLink to={`/tables/${first.id}`} variant="primary" className="mt-6">
+            Open {first.title}
+          </ButtonLink>
         ) : (
-          <Link to="/tables/new" className="mt-6">
-            <Button variant="primary">New table</Button>
-          </Link>
+          <ButtonLink to="/tables/new" variant="primary" className="mt-6">
+            New table
+          </ButtonLink>
         )}
       </section>
     </main>

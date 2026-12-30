@@ -27,7 +27,11 @@ export type RoundtableService = {
   addBot(tableId: TableId, botId: BotId): Promise<Table>
   replaceBot(tableId: TableId, fromBotId: BotId, toBotId: BotId): Promise<Table>
   removeBot(tableId: TableId, botId: BotId): Promise<Table>
-  createBot(draft: BotDraft, tableId?: TableId): Promise<Bot>
+  createBot(
+    draft: BotDraft,
+    tableId?: TableId,
+    replaceBotId?: BotId,
+  ): Promise<Bot>
   editBot(botId: BotId, draft: BotDraft): Promise<Bot>
 
   askOnlyBot(input: AskOnlyBotInput): Promise<Table>

@@ -1,15 +1,23 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { BotMenu } from '@/features/bots/components/BotMenu'
-import { BotPanel } from '@/features/bots/components/BotPanel'
-import { SeatRow } from '@/features/bots/components/SeatRow'
-import { MAX_BOTS_PER_TABLE } from '@/features/bots/model/constants'
-import { CLOSED_PANEL, type BotPanelState } from '@/features/bots/model/botPanel'
-import { botsForIds, botsForTable } from '@/features/tables/model/tables'
-import { TableMenu } from '@/features/tables/components/TableMenu'
-import { ConversationView } from '@/features/conversation/components/ConversationView'
+import {
+  BotMenu,
+  BotPanel,
+  CLOSED_PANEL,
+  MAX_BOTS_PER_TABLE,
+  REMOVE_UNDO_MS,
+  SeatRow,
+  type BotPanelState,
+} from '@/features/bots'
+import { botsForIds, botsForTable, TableMenu } from '@/features/tables'
+import { ConversationView } from '@/features/conversation'
 import { Button } from '@/components/ui'
 import { useRoundtableStore } from '@/app/useRoundtableStore'
+import {
+  TableErrorScreen,
+  TableLoadingScreen,
+  TableMissingScreen,
+} from './TableStatus'
 import type { Bot } from '@/services/types'
 
 export function TablePage() {
@@ -42,10 +50,19 @@ export function TablePage() {
   const [summaryOpen, setSummaryOpen] = useState(false)
 
   useEffect(() => {
+    clearActionError()
     if (tableId) {
       void loadTable(tableId)
     }
-  }, [loadTable, tableId])
+  }, [clearActionError, loadTable, tableId])
+
+  useEffect(() => {
+    if (!removedBot) {
+      return
+    }
+    const timer = window.setTimeout(() => setRemovedBot(null), REMOVE_UNDO_MS)
+    return () => window.clearTimeout(timer)
+  }, [removedBot])
 
   useEffect(() => {
     if (!tableId) {
@@ -60,53 +77,16 @@ export function TablePage() {
     return null
   }
 
-  if (!load || load.loading) {
-    return (
-      <main className="flex min-h-dvh flex-col px-6 py-8">
-        <p className="mt-auto text-center text-muted">Loading your table…</p>
-        <div className="mx-auto mt-4 flex h-14 w-full max-w-3xl items-center rounded-full border border-line bg-fill px-4 text-muted">
-          Loading…
-        </div>
-      </main>
-    )
+  if (!load || load.status === 'loading') {
+    return <TableLoadingScreen />
   }
 
-  if (load.error) {
-    return (
-      <main className="flex min-h-dvh flex-col items-center justify-center px-6 text-center">
-        <h1 className="font-display text-title">We couldn’t load this table</h1>
-        <p className="mt-2 max-w-sm text-muted">
-          Something went wrong on our side. Your conversation is safe.
-        </p>
-        <div className="mt-6 flex gap-2">
-          <Link to="/tables">
-            <Button>Back to tables</Button>
-          </Link>
-          <Button variant="primary" onClick={() => void loadTable(tableId)}>
-            Try again
-          </Button>
-        </div>
-      </main>
-    )
+  if (load.status === 'error') {
+    return <TableErrorScreen onRetry={() => void loadTable(tableId)} />
   }
 
-  if (load.missing || !load.table) {
-    const first = tables[0]
-    return (
-      <main className="flex min-h-dvh flex-col items-center justify-center px-6 text-center">
-        <p className="text-meta text-muted">404</p>
-        <h1 className="mt-2 font-display text-title">This table isn’t here</h1>
-        {first ? (
-          <Link to={`/tables/${first.id}`} className="mt-6">
-            <Button variant="primary">Open {first.title}</Button>
-          </Link>
-        ) : (
-          <Link to="/tables/new" className="mt-6">
-            <Button variant="primary">New table</Button>
-          </Link>
-        )}
-      </main>
-    )
+  if (load.status === 'missing') {
+    return <TableMissingScreen firstTable={tables[0]} />
   }
 
   const table = load.table
@@ -339,7 +319,6 @@ export function TablePage() {
         table={table}
         bots={bots}
         tables={tables}
-        seatedLooks={seated.map((bot) => bot.look)}
         panel={panel}
         onPanelChange={setPanel}
       />

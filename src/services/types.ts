@@ -35,10 +35,10 @@ export type Bot = {
 
 export type BotDraft = {
   name: string
-  role: string
   job: string
   personality: Personality
   look: BotLook
+  role?: string
 }
 
 export type OnTheTableFact = {

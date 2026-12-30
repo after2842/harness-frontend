@@ -1,19 +1,18 @@
 import { useRef, useState } from 'react'
 import { Button, Dialog } from '@/components/ui'
-import { tablesWhereBotSits } from '@/features/tables/model/tables'
+import { tablesWhereBotSits } from '@/features/tables'
 import { useRoundtableStore } from '@/app/useRoundtableStore'
 import { AddBotPanel } from './AddBotPanel'
 import { BotForm, type BotFormHandle } from './BotForm'
 import { nextAvailableLook } from '../model/looks'
 import type { BotPanelState } from '../model/botPanel'
-import type { Bot, BotLook, Table, TableListItem } from '@/services/types'
+import type { Bot, Table, TableListItem } from '@/services/types'
 import type { BotFormValues } from '../model/botFormSchema'
 
 type BotPanelProps = {
   table: Table
   bots: Bot[]
   tables: TableListItem[]
-  seatedLooks: BotLook[]
   panel: BotPanelState
   onPanelChange: (panel: BotPanelState) => void
 }
@@ -22,7 +21,6 @@ export function BotPanel({
   table,
   bots,
   tables,
-  seatedLooks,
   panel,
   onPanelChange,
 }: BotPanelProps) {
@@ -30,8 +28,11 @@ export function BotPanel({
   const replaceBot = useRoundtableStore((state) => state.replaceBot)
   const createBot = useRoundtableStore((state) => state.createBot)
   const editBot = useRoundtableStore((state) => state.editBot)
+  const actionError = useRoundtableStore((state) => state.actionError)
+  const clearActionError = useRoundtableStore((state) => state.clearActionError)
   const formRef = useRef<BotFormHandle>(null)
   const [unsavedOpen, setUnsavedOpen] = useState(false)
+  const usedLooks = bots.map((bot) => bot.look)
 
   if (panel.kind === 'closed') {
     return null
@@ -64,7 +65,15 @@ export function BotPanel({
 
   return (
     <>
-      <aside className="fixed inset-0 z-30 w-screen border-l border-line bg-bg p-6 md:static md:w-panel">
+      <aside className="fixed inset-0 z-30 w-screen overflow-y-auto border-l border-line bg-bg p-6 md:static md:w-panel">
+        {actionError ? (
+          <p className="mb-3 text-small" role="alert">
+            {actionError}{' '}
+            <button type="button" className="underline" onClick={clearActionError}>
+              Dismiss
+            </button>
+          </p>
+        ) : null}
         {panel.kind === 'add' || panel.kind === 'replace' ? (
           <AddBotPanel
             bots={bots}
@@ -85,24 +94,19 @@ export function BotPanel({
         ) : null}
         {panel.kind === 'create' ? (
           <BotForm
+            key="create"
             ref={formRef}
             title="New bot"
             mode="create"
             defaultValues={{
               job: '',
               name: '',
-              role: '',
               personality: 'Warm',
-              look: nextAvailableLook(seatedLooks),
+              look: nextAvailableLook(usedLooks),
             }}
-            usedLooks={seatedLooks}
+            usedLooks={usedLooks}
             onSubmit={async (values: BotFormValues) => {
-              const bot = await createBot(values)
-              if (replaceBotId) {
-                await replaceBot(table.id, replaceBotId, bot.id)
-              } else {
-                await addBot(table.id, bot.id)
-              }
+              await createBot(values, table.id, replaceBotId ?? undefined)
               closePanel()
             }}
             onClose={requestClose}
@@ -110,17 +114,17 @@ export function BotPanel({
         ) : null}
         {panel.kind === 'edit' && editingBot ? (
           <BotForm
+            key={editingBot.id}
             ref={formRef}
             title={`Edit ${editingBot.name}`}
             mode="edit"
             defaultValues={{
               job: editingBot.job,
               name: editingBot.name,
-              role: editingBot.role,
               personality: editingBot.personality,
               look: editingBot.look,
             }}
-            usedLooks={seatedLooks.filter(
+            usedLooks={usedLooks.filter(
               (look) =>
                 look.shape !== editingBot.look.shape ||
                 look.outlined !== editingBot.look.outlined,
@@ -129,7 +133,10 @@ export function BotPanel({
               (item) => item.title,
             )}
             onSubmit={async (values) => {
-              await editBot(editingBot.id, values)
+              await editBot(editingBot.id, {
+                ...values,
+                role: editingBot.role,
+              })
               closePanel()
             }}
             onClose={requestClose}
@@ -153,8 +160,9 @@ export function BotPanel({
               variant="primary"
               onClick={() => {
                 void formRef.current?.submit().then((saved) => {
-                  if (saved) {
-                    setUnsavedOpen(false)
+                  setUnsavedOpen(false)
+                  if (!saved) {
+                    return
                   }
                 })
               }}

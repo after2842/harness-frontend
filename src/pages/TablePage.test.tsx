@@ -68,12 +68,14 @@ describe('table bot management', () => {
     await user.click(screen.getByRole('button', { name: 'Create a new bot' }))
     await user.type(screen.getByLabelText('What’s their job?'), 'Keeps notes.')
     await user.type(screen.getByLabelText('Name'), 'Rio')
-    await user.type(screen.getByLabelText('Role'), 'Scribe')
+    expect(screen.queryByLabelText('Role')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add Rio to the table' }))
     const table = await service.getTable('table_launch')
     expect(table?.botIds).toHaveLength(3)
     expect(table?.botIds).not.toContain('maya')
-    expect((await service.listBots()).some((bot) => bot.name === 'Rio')).toBe(true)
+    const rio = (await service.listBots()).find((bot) => bot.name === 'Rio')
+    expect(rio?.role).toBe('')
+    expect(rio?.job).toBe('Keeps notes.')
   })
 
   it('removes a bot and restores that seat with undo', async () => {

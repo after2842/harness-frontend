@@ -103,6 +103,14 @@ export function PlayIcon(props: IconProps) {
   )
 }
 
+export function RefreshIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7" />
+    </Svg>
+  )
+}
+
 export function MentionIcon(props: IconProps) {
   return (
     <Svg {...props}>

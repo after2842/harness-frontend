@@ -3,12 +3,11 @@ import { createStore } from 'zustand/vanilla'
 import type { Bot, BotDraft, RoundtableService, Table, TableListItem } from '@/services'
 import { toTableListItem } from '@/features/tables/model/tables'
 
-export type TableLoadState = {
-  table: Table | null
-  loading: boolean
-  error: string | null
-  missing: boolean
-}
+export type TableLoadState =
+  | { status: 'loading' }
+  | { status: 'ready'; table: Table }
+  | { status: 'missing' }
+  | { status: 'error'; error: string }
 
 export type RoundtableStore = {
   service: RoundtableService
@@ -29,7 +28,11 @@ export type RoundtableStore = {
   addBot: (tableId: string, botId: string) => Promise<void>
   replaceBot: (tableId: string, fromBotId: string, toBotId: string) => Promise<void>
   removeBot: (tableId: string, botId: string) => Promise<void>
-  createBot: (draft: BotDraft, tableId?: string) => Promise<Bot>
+  createBot: (
+    draft: BotDraft,
+    tableId?: string,
+    replaceBotId?: string,
+  ) => Promise<Bot>
   editBot: (botId: string, draft: BotDraft) => Promise<void>
   askOnlyBot: (tableId: string, botId: string | null) => Promise<void>
   sendMessage: (tableId: string, text: string) => Promise<void>
@@ -47,12 +50,7 @@ export type RoundtableStoreApi = ReturnType<typeof createRoundtableStore>
 
 export const StoreContext = createContext<RoundtableStoreApi | null>(null)
 
-const emptyLoad = (): TableLoadState => ({
-  table: null,
-  loading: false,
-  error: null,
-  missing: false,
-})
+const loadingState = (): TableLoadState => ({ status: 'loading' })
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback
@@ -70,7 +68,7 @@ export function createRoundtableStore(service: RoundtableService) {
         tables,
         tableLoads: {
           ...get().tableLoads,
-          [table.id]: { table, loading: false, error: null, missing: false },
+          [table.id]: { status: 'ready', table },
         },
       })
     }
@@ -124,7 +122,7 @@ export function createRoundtableStore(service: RoundtableService) {
           currentTableId: tableId,
           tableLoads: {
             ...get().tableLoads,
-            [tableId]: { ...emptyLoad(), loading: true },
+            [tableId]: loadingState(),
           },
         })
         try {
@@ -138,12 +136,9 @@ export function createRoundtableStore(service: RoundtableService) {
           set({
             tableLoads: {
               ...get().tableLoads,
-              [tableId]: {
-                table,
-                loading: false,
-                error: null,
-                missing: table === null,
-              },
+              [tableId]: table
+                ? { status: 'ready', table }
+                : { status: 'missing' },
             },
           })
         } catch (error) {
@@ -154,10 +149,8 @@ export function createRoundtableStore(service: RoundtableService) {
             tableLoads: {
               ...get().tableLoads,
               [tableId]: {
-                table: null,
-                loading: false,
+                status: 'error',
                 error: errorMessage(error, 'Could not load this table'),
-                missing: false,
               },
             },
           })
@@ -173,12 +166,7 @@ export function createRoundtableStore(service: RoundtableService) {
         set({
           tableLoads: {
             ...get().tableLoads,
-            [tableId]: {
-              table,
-              loading: false,
-              error: null,
-              missing: true,
-            },
+            [tableId]: { status: 'missing' },
           },
         })
       },
@@ -191,7 +179,7 @@ export function createRoundtableStore(service: RoundtableService) {
           currentTableId: table.id,
           tableLoads: {
             ...get().tableLoads,
-            [table.id]: { table, loading: false, error: null, missing: false },
+            [table.id]: { status: 'ready', table },
           },
         })
         return table
@@ -237,9 +225,9 @@ export function createRoundtableStore(service: RoundtableService) {
         )
       },
 
-      async createBot(draft, tableId) {
+      async createBot(draft, tableId, replaceBotId) {
         try {
-          const bot = await service.createBot(draft, tableId)
+          const bot = await service.createBot(draft, tableId, replaceBotId)
           await get().loadCatalog()
           if (tableId) {
             await get().refreshTable(tableId)

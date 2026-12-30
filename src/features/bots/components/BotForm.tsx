@@ -68,7 +68,11 @@ export const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
     <form
       className="flex h-full flex-col"
       onSubmit={form.handleSubmit(async (next) => {
-        await onSubmit(next)
+        try {
+          await onSubmit(next)
+        } catch {
+          // The store already records the action error.
+        }
       })}
     >
       <div className="mb-3 flex items-center justify-between">
@@ -92,13 +96,6 @@ export const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
           label="Name"
           error={form.formState.errors.name?.message}
           {...form.register('name')}
-        />
-      </div>
-      <div className="mt-4">
-        <TextField
-          label="Role"
-          error={form.formState.errors.role?.message}
-          {...form.register('role')}
         />
       </div>
       <p className="mt-4 mb-2 text-small font-medium text-muted">Personality</p>

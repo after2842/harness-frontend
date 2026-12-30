@@ -61,7 +61,10 @@ export function BotMenu({
         <div className="min-w-0">
           <p className="font-display text-[20px]">{bot.name}</p>
           <p className="text-meta text-muted">
-            {bot.role} · {bot.personality}
+            <span className="inline-block max-w-40 truncate align-bottom">
+              {bot.role.trim() || bot.job}
+            </span>{' '}
+            · {bot.personality}
           </p>
           <p className="mt-1 text-small text-muted">{bot.job}</p>
         </div>

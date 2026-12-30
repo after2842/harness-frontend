@@ -73,7 +73,7 @@ export function AddBotPanel({
                 <span className="min-w-0 flex-1">
                   <b className="block font-medium">{bot.name}</b>
                   <span className="block truncate text-small text-muted">
-                    {bot.role}
+                    {bot.role.trim() || bot.job}
                     {tableNames[0] ? ` · ${tableNames[0]}` : ''}
                   </span>
                 </span>
