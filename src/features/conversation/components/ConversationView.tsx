@@ -90,7 +90,7 @@ export function ConversationView({
       : undefined
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
       <div
         ref={scroller}
         className="relative mt-4 min-h-0 flex-1 overflow-auto pb-4"
@@ -233,7 +233,7 @@ export function ConversationView({
       ) : null}
 
       <form
-        className="mb-4 flex min-w-0 items-end gap-1 rounded-[28px] border border-line-strong bg-surface py-1.5 pr-1.5 pl-3 hover:border-muted has-[textarea:focus]:border-ink"
+        className="mb-4 flex w-full min-w-0 items-end gap-1 overflow-hidden rounded-[28px] border border-line-strong bg-surface py-1.5 pr-1.5 pl-3 hover:border-muted has-[textarea:focus]:border-ink"
         onSubmit={(event) => {
           event.preventDefault()
           if (draft.trim()) {
@@ -243,9 +243,9 @@ export function ConversationView({
         }}
       >
         {asked ? (
-          <span className="mb-1.5 inline-flex min-h-tap max-w-[42%] items-center gap-1.5 rounded-full bg-fill px-2">
+          <span className="mb-1.5 inline-flex min-h-tap max-w-[42%] min-w-0 items-center gap-1.5 rounded-full bg-fill px-2">
             <BotAvatar look={asked.look} personality={asked.personality} size={22} />
-            <span className="text-small font-medium">{asked.name}</span>
+            <span className="truncate text-small font-medium">{asked.name}</span>
             <button
               type="button"
               className="grid size-7 place-items-center rounded-full text-muted hover:bg-fill-hover"
@@ -263,6 +263,7 @@ export function ConversationView({
         <textarea
           value={draft}
           rows={1}
+          cols={1}
           placeholder={composerPlaceholder}
           aria-label={composerPlaceholder}
           className="min-h-tap min-w-0 flex-1 resize-none bg-transparent py-2.5 text-body outline-none"

@@ -134,7 +134,7 @@ export function TablePage() {
 
   return (
     <div className="flex min-h-dvh">
-      <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-1 flex-col px-5 py-6">
+      <main className="mx-auto flex min-h-dvh w-full min-w-0 max-w-3xl flex-1 flex-col px-5 py-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <Link
