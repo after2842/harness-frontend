@@ -1,0 +1,144 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { STORAGE_KEY } from '@/lib/constants'
+import { createLocalStorage, createMemoryStorage } from './storage'
+import { createMockRoundtableService } from './mockRoundtableService'
+import { createSeedSnapshot } from './seed'
+
+describe('mock Roundtable service', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('seeds the locked example tables and bots', async () => {
+    const service = createMockRoundtableService({
+      storage: createMemoryStorage(),
+    })
+    const tables = await service.listTables()
+    const bots = await service.listBots()
+    expect(tables.map((table) => table.title)).toEqual([
+      'Product launch',
+      'Newsletter',
+      'Hiring',
+      'Home budget',
+    ])
+    expect(bots.map((bot) => bot.name)).toEqual([
+      'Maya',
+      'Theo',
+      'Iris',
+      'Otis',
+      'Wren',
+      'Leo',
+    ])
+    const launch = await service.getTable('table_launch')
+    expect(launch?.conversation.decision?.question).toBe(
+      'Which launch page should we plan for?',
+    )
+  })
+
+  it('keeps bots after a table is deleted', async () => {
+    const service = createMockRoundtableService({
+      storage: createMemoryStorage(createSeedSnapshot()),
+    })
+    await service.deleteTable('table_launch')
+    expect(await service.getTable('table_launch')).toBeNull()
+    expect((await service.listBots()).some((bot) => bot.id === 'maya')).toBe(true)
+  })
+
+  it('applies bot edits across every table', async () => {
+    const service = createMockRoundtableService({
+      storage: createMemoryStorage(createSeedSnapshot()),
+    })
+    await service.editBot('maya', {
+      name: 'Maya Chen',
+      role: 'Planner',
+      job: 'Turns big goals into a week-by-week plan.',
+      personality: 'Warm',
+      look: { shape: 'circle', outlined: false },
+    })
+    const maya = await service.getBot('maya')
+    expect(maya?.name).toBe('Maya Chen')
+    const hiring = await service.getTable('table_hiring')
+    expect(hiring?.botIds).toContain('maya')
+  })
+
+  it('keeps past messages after every bot is removed from a table', async () => {
+    const service = createMockRoundtableService({
+      storage: createMemoryStorage(createSeedSnapshot()),
+    })
+    const before = await service.getTable('table_launch')
+    for (const botId of before?.botIds ?? []) {
+      await service.removeBot('table_launch', botId)
+    }
+    const after = await service.getTable('table_launch')
+    expect(after?.botIds).toEqual([])
+    expect(after?.conversation.timeline).toEqual(before?.conversation.timeline)
+    expect(after?.conversation.discussions).toEqual(before?.conversation.discussions)
+  })
+
+  it('treats composer messages as chat while a decision is open', async () => {
+    const service = createMockRoundtableService({
+      storage: createMemoryStorage(createSeedSnapshot()),
+    })
+    const afterChat = await service.sendMessage({
+      tableId: 'table_launch',
+      text: 'A single landing page with a waitlist form',
+    })
+    expect(afterChat.conversation.decision?.status).toBe('open')
+
+    const afterCustom = await service.customAnswerDecision(
+      'table_launch',
+      'A single landing page with a waitlist form',
+    )
+    expect(afterCustom.conversation.decision?.status).toBe('pending')
+  })
+
+  it('searches tables and bots by the visible labels', async () => {
+    const service = createMockRoundtableService({
+      storage: createMemoryStorage(createSeedSnapshot()),
+    })
+    expect((await service.listTables('launch')).map((table) => table.title)).toEqual([
+      'Product launch',
+    ])
+    expect((await service.listBots('copywriter')).map((bot) => bot.name)).toEqual([
+      'Wren',
+    ])
+    expect(await service.listTables('no-such-table')).toEqual([])
+  })
+
+  it('restores mock state from storage after a reload', async () => {
+    const storage = createMemoryStorage()
+    const first = createMockRoundtableService({ storage })
+    await first.renameTable('table_newsletter', 'Weekly letter')
+
+    const reloaded = createMockRoundtableService({ storage })
+    const table = await reloaded.getTable('table_newsletter')
+    expect(table?.title).toBe('Weekly letter')
+  })
+
+  it('persists mock state in localStorage', async () => {
+    localStorage.removeItem(STORAGE_KEY)
+    const first = createMockRoundtableService({ storage: createLocalStorage() })
+    await first.renameTable('table_hiring', 'First hire')
+
+    const reloaded = createMockRoundtableService({ storage: createLocalStorage() })
+    expect((await reloaded.getTable('table_hiring'))?.title).toBe('First hire')
+  })
+
+  it('does not let a removed bot reply', async () => {
+    const service = createMockRoundtableService({
+      storage: createMemoryStorage(createSeedSnapshot()),
+    })
+    await service.removeBot('table_launch', 'maya')
+    await service.askOnlyBot({ tableId: 'table_launch', botId: 'maya' })
+    const table = await service.sendMessage({
+      tableId: 'table_launch',
+      text: 'Maya, can you take this?',
+    })
+    const last = table.conversation.timeline.at(-1)
+    expect(last?.kind).toBe('message')
+    if (last?.kind === 'message' && last.message.kind === 'bot') {
+      expect(last.message.botId).not.toBe('maya')
+    }
+    expect(table.botIds).not.toContain('maya')
+  })
+})

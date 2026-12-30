@@ -1,0 +1,38 @@
+/* Roundtable design tokens. Components use these values through Tailwind theme aliases. */
+:root {
+  --bg: #fafaf8;
+  --surface: #ffffff;
+  --fill: #f0f0ec;
+  --line: #e4e4df;
+  --line-strong: #c8c8c1;
+  --ink: #1d1d1b;
+  --muted: #66665f;
+  --accent: #f5b83d;
+  --accent-soft: #fcefd2;
+  --on-ink: #ffffff;
+  --overlay: rgb(29 29 27 / 0.35);
+
+  --font: 'Geist Variable', system-ui, sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, serif;
+  --w-regular: 400;
+  --w-medium: 500;
+  --w-bold: 600;
+  --fs-display: 40px;
+  --fs-title: 26px;
+  --fs-body: 16px;
+  --fs-small: 14px;
+  --fs-meta: 13px;
+
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-full: 999px;
+  --tap: 44px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --sidebar-width: 320px;
+}
