@@ -1,0 +1,97 @@
+import type { Bot, Table, TableListItem } from '@/services/types'
+
+export function toTableListItem(table: Table): TableListItem {
+  const waitingDecisionQuestion =
+    table.conversation.decision?.status === 'open'
+      ? table.conversation.decision.question
+      : null
+
+  return {
+    id: table.id,
+    title: table.title,
+    botIds: table.botIds,
+    lastPreview: table.lastPreview,
+    updatedAt: table.updatedAt,
+    waitingDecisionQuestion,
+  }
+}
+
+export function titleFromPrompt(prompt: string): string {
+  const trimmed = prompt.trim()
+  if (trimmed.length <= 28) {
+    return trimmed || 'New table'
+  }
+  return `${trimmed.slice(0, 26).trim()}…`
+}
+
+export function lastPreviewFromTable(table: Table): string {
+  const decision = table.conversation.decision
+  if (decision?.status === 'resolved' && decision.choice) {
+    if (decision.choice.kind === 'custom') {
+      return `You chose ${decision.choice.text}`
+    }
+    const optionId = decision.choice.kind === 'option' ? decision.choice.optionId : null
+    const option = optionId
+      ? decision.options.find((item) => item.id === optionId)
+      : undefined
+    return option ? `You chose ${option.title}` : table.lastPreview
+  }
+
+  for (let index = table.conversation.timeline.length - 1; index >= 0; index -= 1) {
+    const entry = table.conversation.timeline[index]
+    if (entry?.kind !== 'message') {
+      continue
+    }
+    if (entry.message.kind === 'bot') {
+      return entry.message.text
+    }
+    if (entry.message.kind === 'user') {
+      return `You: ${entry.message.text}`
+    }
+  }
+
+  return table.prompt
+}
+
+export function botsForIds(botIds: string[], bots: Bot[]): Bot[] {
+  return botIds
+    .map((botId) => bots.find((bot) => bot.id === botId))
+    .filter((bot): bot is Bot => Boolean(bot))
+}
+
+export function botsForTable(table: Table, bots: Bot[]): Bot[] {
+  return botsForIds(table.botIds, bots)
+}
+
+export function tablesWhereBotSits(tables: Table[], botId: string): Table[] {
+  return tables.filter((table) => table.botIds.includes(botId))
+}
+
+export function matchesSearch(value: string, query: string): boolean {
+  return value.toLowerCase().includes(query.trim().toLowerCase())
+}
+
+export function filterTables(tables: TableListItem[], query: string): TableListItem[] {
+  const trimmed = query.trim()
+  if (!trimmed) {
+    return tables
+  }
+
+  return tables.filter((table) =>
+    matchesSearch(
+      `${table.title} ${table.lastPreview} ${table.waitingDecisionQuestion ?? ''}`,
+      trimmed,
+    ),
+  )
+}
+
+export function filterBots(bots: Bot[], query: string): Bot[] {
+  const trimmed = query.trim()
+  if (!trimmed) {
+    return bots
+  }
+
+  return bots.filter((bot) =>
+    matchesSearch(`${bot.name} ${bot.role} ${bot.job}`, trimmed),
+  )
+}

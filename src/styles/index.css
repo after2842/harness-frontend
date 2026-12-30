@@ -1,0 +1,76 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/fraunces';
+@import './tokens.css';
+
+@theme {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-fill: var(--fill);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-ink: var(--on-ink);
+  --color-overlay: var(--overlay);
+
+  --font-sans: var(--font);
+  --font-display: var(--font-display);
+
+  --font-weight-regular: var(--w-regular);
+  --font-weight-medium: var(--w-medium);
+  --font-weight-bold: var(--w-bold);
+
+  --text-display: var(--fs-display);
+  --text-title: var(--fs-title);
+  --text-body: var(--fs-body);
+  --text-small: var(--fs-small);
+  --text-meta: var(--fs-meta);
+
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --radius-full: var(--r-full);
+
+  --spacing-tap: var(--tap);
+  --spacing-sidebar: var(--sidebar-width);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: var(--fs-body);
+    font-weight: var(--w-regular);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  input,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+}
+
+@utility font-display {
+  font-family: var(--font-display);
+  font-weight: var(--w-medium);
+  letter-spacing: -0.02em;
+}
