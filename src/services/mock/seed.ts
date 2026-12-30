@@ -173,6 +173,13 @@ function simpleConversation(
   }
 }
 
+export function createFreshSnapshot(): RoundtableSnapshot {
+  return {
+    bots: SEED_BOTS.map((bot) => ({ ...bot, look: { ...bot.look } })),
+    tables: [],
+  }
+}
+
 export function createSeedSnapshot(now = new Date()): RoundtableSnapshot {
   const iso = now.toISOString()
 

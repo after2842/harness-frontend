@@ -6,11 +6,15 @@
   --line: #e4e4df;
   --line-strong: #c8c8c1;
   --ink: #1d1d1b;
+  --ink-hover: #3a3a36;
   --muted: #66665f;
   --accent: #f5b83d;
   --accent-soft: #fcefd2;
+  --accent-soft-muted: #5c5440;
+  --skeleton: #eaeae5;
   --on-ink: #ffffff;
-  --overlay: rgb(29 29 27 / 0.35);
+  --overlay: rgb(29 29 27 / 0.4);
+  --disabled: #9a9a93;
 
   --font: 'Geist Variable', system-ui, sans-serif;
   --font-display: 'Fraunces Variable', Georgia, serif;
@@ -35,4 +39,7 @@
   --space-5: 24px;
   --space-6: 32px;
   --sidebar-width: 320px;
+  --panel-width: 400px;
+  --conversation-width: 680px;
+  --focus-ring: 0 0 0 2px #fafaf8, 0 0 0 4px #1d1d1b;
 }

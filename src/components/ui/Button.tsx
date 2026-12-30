@@ -8,23 +8,25 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 }
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
-  primary: 'bg-ink text-on-ink border-ink hover:opacity-90',
-  secondary: 'bg-surface text-ink border-line-strong hover:bg-fill',
-  quiet: 'bg-fill text-ink border-transparent hover:bg-line',
-  accent: 'bg-accent text-ink border-accent hover:opacity-90',
+  primary: 'border-ink bg-ink text-on-ink hover:border-ink-hover hover:bg-ink-hover',
+  secondary: 'border-line-strong bg-surface text-ink hover:bg-fill',
+  quiet: 'border-transparent bg-fill text-ink hover:bg-line',
+  accent: 'border-accent bg-accent text-ink hover:opacity-90',
 }
 
 export function Button({
   variant = 'secondary',
   className,
   type = 'button',
+  disabled,
   ...props
 }: ButtonProps) {
   return (
     <button
       type={type}
+      disabled={disabled}
       className={cn(
-        'inline-flex min-h-tap items-center justify-center gap-2 rounded-full border px-5 text-small font-medium disabled:cursor-default disabled:opacity-40',
+        'inline-flex min-h-tap items-center justify-center gap-2 rounded-full border px-5 text-small font-medium transition-colors duration-120 disabled:cursor-default disabled:border-fill disabled:bg-fill disabled:text-disabled disabled:hover:bg-fill',
         VARIANT_CLASS[variant],
         className,
       )}

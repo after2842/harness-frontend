@@ -9,6 +9,7 @@ type DialogProps = {
   description?: string
   children?: ReactNode
   footer?: ReactNode
+  initialFocus?: 'cancel' | 'first'
 }
 
 export function Dialog({
@@ -18,6 +19,7 @@ export function Dialog({
   description,
   children,
   footer,
+  initialFocus = 'first',
 }: DialogProps) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -27,6 +29,22 @@ export function Dialog({
           className={cn(
             'fixed top-1/2 left-1/2 w-[min(370px,90vw)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-line-strong bg-surface p-6 text-ink',
           )}
+          onOpenAutoFocus={(event) => {
+            if (initialFocus !== 'cancel') {
+              return
+            }
+            const root = event.currentTarget
+            if (!(root instanceof HTMLElement)) {
+              return
+            }
+            const cancel = [...root.querySelectorAll('button')].find(
+              (button) => button.textContent === 'Cancel',
+            )
+            if (cancel) {
+              event.preventDefault()
+              cancel.focus()
+            }
+          }}
         >
           <DialogPrimitive.Title className="font-display text-title">
             {title}
@@ -37,7 +55,11 @@ export function Dialog({
             </DialogPrimitive.Description>
           ) : null}
           {children ? <div className="mt-5">{children}</div> : null}
-          {footer ? <div className="mt-5 flex justify-end gap-2">{footer}</div> : null}
+          {footer ? (
+            <div className="mt-5 flex justify-end gap-2" data-dialog-footer="">
+              {footer}
+            </div>
+          ) : null}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

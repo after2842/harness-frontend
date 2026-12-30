@@ -1,5 +1,6 @@
 import { STORAGE_KEY } from '@/lib/constants'
 import type { RoundtableSnapshot } from '@/services/types'
+import { parseSnapshot } from './snapshotSchema'
 
 export type SnapshotStorage = {
   read(): RoundtableSnapshot | null
@@ -26,7 +27,7 @@ export function createLocalStorage(): SnapshotStorage {
         return null
       }
       try {
-        return JSON.parse(raw) as RoundtableSnapshot
+        return parseSnapshot(JSON.parse(raw) as unknown)
       } catch {
         return null
       }

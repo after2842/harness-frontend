@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { createSeedSnapshot } from '@/services/mock/seed'
-import { filterBots, filterTables, toTableListItem } from './tables'
+import {
+  filterBots,
+  filterTables,
+  normalizeTableTitle,
+  sortTablesForList,
+  toTableListItem,
+} from './tables'
 
 describe('table and bot search', () => {
   const snapshot = createSeedSnapshot()
@@ -21,5 +27,17 @@ describe('table and bot search', () => {
     expect(filterBots(snapshot.bots, 'finance').map((bot) => bot.name)).toEqual([
       'Otis',
     ])
+  })
+
+  it('puts waiting decisions first and sorts the rest by activity', () => {
+    const sorted = sortTablesForList(tables)
+    expect(sorted.waiting.map((table) => table.title)).toEqual(['Product launch'])
+    expect(sorted.rest.length).toBe(3)
+  })
+
+  it('trims rename titles and rejects empty or long names', () => {
+    expect(normalizeTableTitle('  Spring launch  ')).toBe('Spring launch')
+    expect(normalizeTableTitle('   ')).toBeNull()
+    expect(normalizeTableTitle('x'.repeat(41))).toBeNull()
   })
 })
