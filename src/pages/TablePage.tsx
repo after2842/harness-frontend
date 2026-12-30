@@ -1,20 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import {
-  AddBotPanel,
-  BotForm,
-  BotMenu,
-  MAX_BOTS_PER_TABLE,
-  nextAvailableLook,
-  SeatRow,
-  type BotFormValues,
-} from '@/features/bots'
-import { botsForTable, TableMenu, tablesWhereBotSits } from '@/features/tables'
-import { Button, Dialog } from '@/components/ui'
-import { useRoundtableStore } from '@/app/store'
+import { BotMenu } from '@/features/bots/components/BotMenu'
+import { BotPanel } from '@/features/bots/components/BotPanel'
+import { SeatRow } from '@/features/bots/components/SeatRow'
+import { MAX_BOTS_PER_TABLE } from '@/features/bots/model/constants'
+import { CLOSED_PANEL, type BotPanelState } from '@/features/bots/model/botPanel'
+import { botsForTable } from '@/features/tables/model/tables'
+import { TableMenu } from '@/features/tables/components/TableMenu'
+import { Button } from '@/components/ui'
+import { useRoundtableStore } from '@/app/useRoundtableStore'
 import type { Bot } from '@/services/types'
-
-type PanelMode = 'add' | 'replace' | 'create' | 'edit' | null
 
 export function TablePage() {
   const { tableId } = useParams()
@@ -22,22 +17,17 @@ export function TablePage() {
   const tables = useRoundtableStore((state) => state.tables)
   const bots = useRoundtableStore((state) => state.bots)
   const addBot = useRoundtableStore((state) => state.addBot)
-  const replaceBot = useRoundtableStore((state) => state.replaceBot)
   const removeBot = useRoundtableStore((state) => state.removeBot)
-  const createBot = useRoundtableStore((state) => state.createBot)
-  const editBot = useRoundtableStore((state) => state.editBot)
   const askOnlyBot = useRoundtableStore((state) => state.askOnlyBot)
+  const actionError = useRoundtableStore((state) => state.actionError)
+  const clearActionError = useRoundtableStore((state) => state.clearActionError)
   const load = useRoundtableStore((state) =>
     tableId ? state.tableLoads[tableId] : undefined,
   )
 
   const [menuBot, setMenuBot] = useState<Bot | null>(null)
-  const [panel, setPanel] = useState<PanelMode>(null)
-  const [replaceBotId, setReplaceBotId] = useState<string | null>(null)
-  const [editingBot, setEditingBot] = useState<Bot | null>(null)
+  const [panel, setPanel] = useState<BotPanelState>(CLOSED_PANEL)
   const [removedBot, setRemovedBot] = useState<Bot | null>(null)
-  const [unsavedOpen, setUnsavedOpen] = useState(false)
-  const [pendingClose, setPendingClose] = useState(false)
 
   useEffect(() => {
     if (tableId) {
@@ -100,15 +90,8 @@ export function TablePage() {
 
   const table = load.table
   const seated = botsForTable(table, bots)
-  const usedLooks = seated.map((bot) => bot.look)
-
-  const closePanel = () => {
-    setPanel(null)
-    setReplaceBotId(null)
-    setEditingBot(null)
-    setPendingClose(false)
-    setUnsavedOpen(false)
-  }
+  const atLimit = seated.length >= MAX_BOTS_PER_TABLE
+  const limitReasonId = 'bot-limit-reason'
 
   return (
     <div className="flex min-h-dvh">
@@ -129,16 +112,32 @@ export function TablePage() {
           </div>
           <div className="flex items-center gap-2">
             <Button
+              aria-disabled={atLimit}
+              aria-describedby={atLimit ? limitReasonId : undefined}
               onClick={() => {
-                setPanel('add')
-                setReplaceBotId(null)
+                if (!atLimit) {
+                  setPanel({ kind: 'add' })
+                }
               }}
             >
-              {seated.length >= MAX_BOTS_PER_TABLE ? 'Add a bot' : '+ Add a bot'}
+              {atLimit ? 'Add a bot' : '+ Add a bot'}
             </Button>
             <TableMenu tableId={table.id} title={table.title} />
           </div>
         </div>
+        {atLimit ? (
+          <p id={limitReasonId} className="mt-2 text-small text-muted">
+            This table already has {MAX_BOTS_PER_TABLE} bots.
+          </p>
+        ) : null}
+        {actionError ? (
+          <p className="mt-3 text-small" role="alert">
+            {actionError}{' '}
+            <button type="button" className="underline" onClick={clearActionError}>
+              Dismiss
+            </button>
+          </p>
+        ) : null}
         <div className="relative">
           <SeatRow
             bots={seated}
@@ -159,20 +158,20 @@ export function TablePage() {
                 setMenuBot(null)
               }}
               onReplace={() => {
-                setReplaceBotId(menuBot.id)
-                setPanel('replace')
+                setPanel({ kind: 'replace', botId: menuBot.id })
                 setMenuBot(null)
               }}
               onEdit={() => {
-                setEditingBot(menuBot)
-                setPanel('edit')
+                setPanel({ kind: 'edit', botId: menuBot.id })
                 setMenuBot(null)
               }}
               onRemove={() => {
-                void removeBot(table.id, menuBot.id).then(() => {
-                  setRemovedBot(menuBot)
-                  setMenuBot(null)
-                })
+                void removeBot(table.id, menuBot.id)
+                  .then(() => {
+                    setRemovedBot(menuBot)
+                    setMenuBot(null)
+                  })
+                  .catch(() => undefined)
               }}
             />
           ) : null}
@@ -183,7 +182,11 @@ export function TablePage() {
             <p className="mt-2 text-muted">
               Add a bot to pick the conversation back up.
             </p>
-            <Button className="mt-5" variant="primary" onClick={() => setPanel('add')}>
+            <Button
+              className="mt-5"
+              variant="primary"
+              onClick={() => setPanel({ kind: 'add' })}
+            >
               Add a bot
             </Button>
           </section>
@@ -197,7 +200,9 @@ export function TablePage() {
               type="button"
               className="min-h-tap px-3 font-medium text-accent underline"
               onClick={() => {
-                void addBot(table.id, removedBot.id).then(() => setRemovedBot(null))
+                void addBot(table.id, removedBot.id)
+                  .then(() => setRemovedBot(null))
+                  .catch(() => undefined)
               }}
             >
               Undo
@@ -205,116 +210,14 @@ export function TablePage() {
           </div>
         ) : null}
       </main>
-      {panel ? (
-        <aside className="fixed inset-0 z-30 w-screen border-l border-line bg-bg p-6 md:static md:w-panel">
-          {panel === 'add' || panel === 'replace' ? (
-            <AddBotPanel
-              bots={bots}
-              seatedBotIds={table.botIds}
-              tables={tables}
-              replaceBotId={replaceBotId}
-              onAdd={(botId) => {
-                const action = replaceBotId
-                  ? replaceBot(table.id, replaceBotId, botId)
-                  : addBot(table.id, botId)
-                void action.then(() => closePanel())
-              }}
-              onCreate={() => setPanel('create')}
-              onClose={closePanel}
-            />
-          ) : null}
-          {panel === 'create' ? (
-            <BotForm
-              title="New bot"
-              submitLabel="Add Nell to the table"
-              defaultValues={{
-                job: '',
-                name: 'Nell',
-                role: 'Support lead',
-                personality: 'Warm',
-                look: nextAvailableLook(usedLooks),
-              }}
-              usedLooks={usedLooks}
-              onSubmit={async (values: BotFormValues) => {
-                await createBot(values, table.id)
-                closePanel()
-              }}
-              onClose={() => {
-                setPendingClose(true)
-                setUnsavedOpen(true)
-              }}
-            />
-          ) : null}
-          {panel === 'edit' && editingBot ? (
-            <BotForm
-              title={`Edit ${editingBot.name}`}
-              submitLabel="Save changes"
-              defaultValues={{
-                job: editingBot.job,
-                name: editingBot.name,
-                role: editingBot.role,
-                personality: editingBot.personality,
-                look: editingBot.look,
-              }}
-              usedLooks={usedLooks.filter(
-                (look) =>
-                  look.shape !== editingBot.look.shape ||
-                  look.outlined !== editingBot.look.outlined,
-              )}
-              appliesToTables={tablesWhereBotSits(tables, editingBot.id).map(
-                (item) => item.title,
-              )}
-              onSubmit={async (values) => {
-                await editBot(editingBot.id, values)
-                closePanel()
-              }}
-              onClose={() => {
-                setPendingClose(true)
-                setUnsavedOpen(true)
-              }}
-            />
-          ) : null}
-        </aside>
-      ) : null}
-      <Dialog
-        open={unsavedOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            setUnsavedOpen(false)
-            setPendingClose(false)
-          }
-        }}
-        title={editingBot ? `Save changes to ${editingBot.name}?` : 'Save this bot?'}
-        description="You edited this bot and haven’t saved."
-        footer={
-          <>
-            <Button
-              onClick={() => {
-                setUnsavedOpen(false)
-                setPendingClose(false)
-              }}
-            >
-              Keep editing
-            </Button>
-            <Button
-              onClick={() => {
-                closePanel()
-              }}
-            >
-              Discard
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setUnsavedOpen(false)
-              }}
-            >
-              Save
-            </Button>
-          </>
-        }
+      <BotPanel
+        table={table}
+        bots={bots}
+        tables={tables}
+        seatedLooks={seated.map((bot) => bot.look)}
+        panel={panel}
+        onPanelChange={setPanel}
       />
-      {pendingClose ? null : null}
     </div>
   )
 }

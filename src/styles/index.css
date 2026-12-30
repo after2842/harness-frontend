@@ -11,14 +11,19 @@
   --color-line-strong: var(--line-strong);
   --color-ink: var(--ink);
   --color-ink-hover: var(--ink-hover);
+  --color-ink-pressed: var(--ink-pressed);
+  --color-fill-hover: var(--fill-hover);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-pressed: var(--accent-pressed);
   --color-accent-soft: var(--accent-soft);
+  --color-accent-soft-hover: var(--accent-soft-hover);
+  --color-accent-soft-pressed: var(--accent-soft-pressed);
   --color-accent-soft-muted: var(--accent-soft-muted);
   --color-skeleton: var(--skeleton);
   --color-on-ink: var(--on-ink);
   --color-overlay: var(--overlay);
-  --color-disabled: var(--disabled);
 
   --font-sans: var(--font);
   --font-display: var(--font-display);
@@ -49,9 +54,8 @@
   --container-conversation: var(--conversation-width);
   --breakpoint-wide: 80rem;
 
-  --shadow-focus: var(--focus-ring);
   --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --animate-bot-arrive: bot-arrive 320ms var(--ease-soft) both;
+  --animate-bot-arrive: bot-arrive var(--dur-arrive) var(--ease-soft) both;
   --animate-typing-dot: typing-dot 1.2s ease-in-out infinite;
 }
 
@@ -102,8 +106,8 @@
   }
 
   :focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
+    outline: var(--focus-width) solid var(--ink);
+    outline-offset: var(--focus-offset);
   }
 }
 
@@ -114,6 +118,14 @@
   font-variation-settings:
     'SOFT' 100,
     'opsz' 72;
+}
+
+@utility duration-120 {
+  transition-duration: var(--dur-state);
+}
+
+@utility duration-180 {
+  transition-duration: var(--dur-overlay);
 }
 
 @media (prefers-reduced-motion: reduce) {

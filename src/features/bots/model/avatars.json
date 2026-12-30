@@ -1,123 +1,183 @@
 {
-  "viewBox": "0 0 48 48",
+  "viewBox": 48,
+  "smallSize": 28,
+  "outline": {
+    "scale": 0.92,
+    "stroke": 3.5,
+    "strokeSmall": 4.5
+  },
+  "eyeStroke": 3,
+  "lookOffset": 2,
   "shapes": {
     "circle": {
-      "svg": "<circle cx=\"24\" cy=\"24\" r=\"21\"/>",
+      "path": "M24 3a21 21 0 1 1 0 42a21 21 0 1 1 0-42z",
       "eyeY": 23,
-      "eyeOffsetX": 6
+      "eyeGap": 6.5,
+      "eyeScale": 1
     },
-    "tri": {
-      "svg": "<path d=\"M20.5 7.5c1.6-2.7 5.4-2.7 7 0l16 27.5c1.6 2.7-.4 6-3.5 6H8c-3.1 0-5.1-3.3-3.5-6z\"/>",
+    "triangle": {
+      "path": "M20.5 7.5c1.6-2.7 5.4-2.7 7 0l16 27.5c1.6 2.7-.4 6-3.5 6H8c-3.1 0-5.1-3.3-3.5-6z",
       "eyeY": 31,
-      "eyeOffsetX": 5.6
+      "eyeGap": 5.6,
+      "eyeScale": 0.85
     },
-    "sq": {
-      "svg": "<rect x=\"4\" y=\"4\" width=\"40\" height=\"40\" rx=\"11\"/>",
+    "square": {
+      "path": "M15 4h18a11 11 0 0 1 11 11v18a11 11 0 0 1-11 11H15A11 11 0 0 1 4 33V15A11 11 0 0 1 15 4z",
       "eyeY": 22,
-      "eyeOffsetX": 6
+      "eyeGap": 6.5,
+      "eyeScale": 1
     },
     "arch": {
-      "svg": "<path d=\"M5 23C5 12.5 13.5 4 24 4s19 8.5 19 19v17c0 2.2-1.8 4-4 4H9c-2.2 0-4-1.8-4-4z\"/>",
-      "eyeY": 25,
-      "eyeOffsetX": 6
+      "path": "M5 23C5 12.5 13.5 4 24 4s19 8.5 19 19v17c0 2.2-1.8 4-4 4H9c-2.2 0-4-1.8-4-4z",
+      "eyeY": 26,
+      "eyeGap": 6.2,
+      "eyeScale": 0.95
     },
     "pill": {
-      "svg": "<rect x=\"8\" y=\"2\" width=\"32\" height=\"44\" rx=\"16\"/>",
-      "eyeY": 22,
-      "eyeOffsetX": 5.2
+      "path": "M24 2a16 16 0 0 1 16 16v12a16 16 0 0 1-32 0V18A16 16 0 0 1 24 2z",
+      "eyeY": 21,
+      "eyeGap": 5.6,
+      "eyeScale": 0.85
     },
     "diamond": {
-      "svg": "<path d=\"M20.5 4.5c1.9-1.9 5.1-1.9 7 0l16 16c1.9 1.9 1.9 5.1 0 7l-16 16c-1.9 1.9-5.1 1.9-7 0l-16-16c-1.9-1.9-1.9-5.1 0-7z\"/>",
-      "eyeY": 23,
-      "eyeOffsetX": 5.5
+      "path": "M20.5 4.5c1.9-1.9 5.1-1.9 7 0l16 16c1.9 1.9 1.9 5.1 0 7l-16 16c-1.9 1.9-5.1 1.9-7 0l-16-16c-1.9-1.9-1.9-5.1 0-7z",
+      "eyeY": 24,
+      "eyeGap": 5.8,
+      "eyeScale": 0.88
     },
     "hex": {
-      "svg": "<path d=\"M20 4.3a8 8 0 018 0l11 6.4a8 8 0 014 6.9v12.8a8 8 0 01-4 6.9l-11 6.4a8 8 0 01-8 0L9 37.3a8 8 0 01-4-6.9V17.6a8 8 0 014-6.9z\"/>",
+      "path": "M20 4.3a8 8 0 0 1 8 0l11 6.4a8 8 0 0 1 4 6.9v12.8a8 8 0 0 1-4 6.9l-11 6.4a8 8 0 0 1-8 0L9 37.3a8 8 0 0 1-4-6.9V17.6a8 8 0 0 1 4-6.9z",
       "eyeY": 24,
-      "eyeOffsetX": 6
+      "eyeGap": 6.2,
+      "eyeScale": 0.95
     },
     "dome": {
-      "svg": "<path d=\"M3 36C3 22 12 10 24 10s21 12 21 26c0 2.2-1.8 4-4 4H7c-2.2 0-4-1.8-4-4z\"/>",
+      "path": "M3 36C3 22 12 10 24 10s21 12 21 26c0 2.2-1.8 4-4 4H7c-2.2 0-4-1.8-4-4z",
       "eyeY": 29,
-      "eyeOffsetX": 6
+      "eyeGap": 6.2,
+      "eyeScale": 0.92
+    },
+    "capsule": {
+      "path": "M16 10h16a14 14 0 0 1 0 28H16a14 14 0 0 1 0-28z",
+      "eyeY": 24,
+      "eyeGap": 7,
+      "eyeScale": 1
+    },
+    "flower": {
+      "path": "M17.88 9.22A6.6 6.6 0 0 1 30.12 9.22A6.6 6.6 0 0 1 38.78 17.88A6.6 6.6 0 0 1 38.78 30.12A6.6 6.6 0 0 1 30.12 38.78A6.6 6.6 0 0 1 17.88 38.78A6.6 6.6 0 0 1 9.22 30.12A6.6 6.6 0 0 1 9.22 17.88A6.6 6.6 0 0 1 17.88 9.22z",
+      "eyeY": 24,
+      "eyeGap": 6.2,
+      "eyeScale": 0.95
     }
   },
-  "eyesByPersonality": {
-    "Warm": "happy",
-    "Direct": "bar",
-    "Playful": "wink",
-    "Calm": "calm"
-  },
-  "rules": {
-    "viewBox": "0 0 48 48",
-    "outline": "scale .92 around center, white fill, ink stroke 3.5 (4.5 below 28px), round joins",
-    "eyes": {
-      "happy": "M x-3.4 y+1.6 q3.4-5.6 6.8 0, stroke 3, round caps",
-      "bar": "rect 5x9 rx 2.5 centered",
-      "calm": "M x-3.2 y-1 q3.2 4 6.4 0, stroke 3, round caps",
-      "wink": "left dot r 3.6; right M x-3.2 y+1.2 q3.2-4.6 6.4 0, stroke 3"
+  "eyes": {
+    "Warm": {
+      "kind": "stroke",
+      "path": "M-3.2 1.5q3.2-5.2 6.4 0"
     },
-    "below28px": "two dots r 4",
-    "lookOffset": 2.5,
-    "speakingLiftPx": 8,
-    "dimmedOpacity": 0.35
+    "Direct": {
+      "kind": "fill",
+      "path": "M0-4.5a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-5 0v-4A2.5 2.5 0 0 1 0-4.5z"
+    },
+    "Calm": {
+      "kind": "stroke",
+      "path": "M-3.1-1q3.1 3.8 6.2 0"
+    },
+    "Playful": {
+      "left": {
+        "kind": "fill",
+        "path": "M0-3.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7z"
+      },
+      "right": {
+        "kind": "stroke",
+        "path": "M-3 1.2q3-4.4 6 0"
+      }
+    },
+    "small": {
+      "kind": "fill",
+      "path": "M0-3.8a3.8 3.8 0 1 1 0 7.6a3.8 3.8 0 1 1 0-7.6z"
+    }
   },
-  "bots": [
+  "roster": [
     {
+      "id": "maya",
       "name": "Maya",
-      "shape": "circle",
-      "style": "filled",
       "role": "Planner",
-      "personality": "Warm"
+      "personality": "Warm",
+      "look": {
+        "shape": "circle",
+        "outlined": false
+      }
     },
     {
+      "id": "theo",
       "name": "Theo",
-      "shape": "tri",
-      "style": "filled",
       "role": "Marketer",
-      "personality": "Direct"
+      "personality": "Direct",
+      "look": {
+        "shape": "triangle",
+        "outlined": false
+      }
     },
     {
+      "id": "iris",
       "name": "Iris",
-      "shape": "arch",
-      "style": "outline",
       "role": "Builder",
-      "personality": "Calm"
+      "personality": "Calm",
+      "look": {
+        "shape": "arch",
+        "outlined": true
+      }
     },
     {
-      "name": "Otis",
-      "shape": "sq",
-      "style": "filled",
-      "role": "Finance lead",
-      "personality": "Calm"
-    },
-    {
+      "id": "wren",
       "name": "Wren",
-      "shape": "dome",
-      "style": "filled",
       "role": "Copywriter",
-      "personality": "Playful"
+      "personality": "Playful",
+      "look": {
+        "shape": "dome",
+        "outlined": false
+      }
     },
     {
+      "id": "leo",
       "name": "Leo",
-      "shape": "hex",
-      "style": "outline",
       "role": "Engineer",
-      "personality": "Direct"
+      "personality": "Direct",
+      "look": {
+        "shape": "hex",
+        "outlined": true
+      }
     },
     {
-      "name": "Nell",
-      "shape": "pill",
-      "style": "outline",
-      "role": "Support lead",
-      "personality": "Warm"
+      "id": "otis",
+      "name": "Otis",
+      "role": "Finance lead",
+      "personality": "Calm",
+      "look": {
+        "shape": "square",
+        "outlined": false
+      }
     },
     {
+      "id": "sam",
       "name": "Sam",
-      "shape": "diamond",
-      "style": "filled",
       "role": "Researcher",
-      "personality": "Calm"
+      "personality": "Calm",
+      "look": {
+        "shape": "diamond",
+        "outlined": false
+      }
+    },
+    {
+      "id": "nell",
+      "name": "Nell",
+      "role": "Support lead",
+      "personality": "Warm",
+      "look": {
+        "shape": "pill",
+        "outlined": true
+      }
     }
   ]
 }

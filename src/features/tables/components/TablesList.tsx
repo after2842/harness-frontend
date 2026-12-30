@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, NavLink } from 'react-router'
 import { Button, IconButton, SearchIcon } from '@/components/ui'
 import { Brand } from '@/app/layout/Brand'
-import { useRoundtableStore } from '@/app/store'
+import { useRoundtableStore } from '@/app/useRoundtableStore'
 import {
   botsForIds,
   filterTables,
@@ -60,7 +60,7 @@ export function TablesList({ showBrand = true }: TablesListProps) {
               }
             }}
             placeholder="Search tables"
-            className="min-h-tap w-full rounded-full border border-line-strong bg-surface px-4 text-small"
+            className="min-h-tap w-full rounded-full border border-line-strong bg-surface px-4 text-small outline-none hover:border-muted focus:border-ink focus:shadow-[inset_0_0_0_1px_var(--ink)]"
           />
         </label>
       ) : null}
@@ -86,7 +86,9 @@ export function TablesList({ showBrand = true }: TablesListProps) {
               <NavLink
                 key={table.id}
                 to={`/tables/${table.id}`}
-                className="mb-2 flex items-center gap-3 rounded-md bg-accent-soft px-4 py-3.5"
+                className={({ isActive }) =>
+                  `mb-2 flex items-center gap-3 rounded-md bg-accent-soft px-4 py-3.5 transition-colors duration-120 ease-soft hover:bg-accent-soft-hover active:bg-accent-soft-pressed focus-visible:-outline-offset-2 ${isActive ? 'bg-accent-soft-hover' : ''}`
+                }
               >
                 <span className="min-w-0 flex-1">
                   <span className="block text-meta text-accent-soft-muted">
@@ -112,7 +114,7 @@ export function TablesList({ showBrand = true }: TablesListProps) {
               key={table.id}
               to={`/tables/${table.id}`}
               className={({ isActive }) =>
-                `flex items-center gap-3.5 rounded-md px-2 py-3 ${isActive ? 'bg-fill' : 'hover:bg-fill'}`
+                `flex items-center gap-3.5 rounded-md px-2 py-3 transition-colors duration-120 ease-soft hover:bg-fill active:bg-fill-hover focus-visible:-outline-offset-2 ${isActive ? 'bg-fill' : ''}`
               }
             >
               <BotCluster bots={seated} />
@@ -134,7 +136,7 @@ export function TablesList({ showBrand = true }: TablesListProps) {
       <div className="px-2 pt-3">
         <Link
           to="/tables/new"
-          className="inline-flex min-h-tap w-full items-center justify-center rounded-full border border-ink bg-ink px-5 text-small font-medium text-on-ink hover:bg-ink-hover md:border-line-strong md:bg-surface md:text-ink md:hover:bg-fill"
+          className="inline-flex min-h-tap w-full items-center justify-center rounded-full border-[1.5px] border-transparent bg-ink px-5 text-small font-medium text-on-ink transition-colors duration-120 ease-soft hover:bg-ink-hover active:bg-ink-pressed md:border-line-strong md:bg-transparent md:text-ink md:hover:border-muted md:hover:bg-fill md:active:border-ink md:active:bg-fill-hover"
         >
           + New table
         </Link>

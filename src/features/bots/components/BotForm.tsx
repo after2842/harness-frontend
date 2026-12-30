@@ -1,3 +1,4 @@
+import { forwardRef, useImperativeHandle } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Button, Chip, TextField } from '@/components/ui'
@@ -10,33 +11,58 @@ import {
 import { nextAvailableLook } from '../model/looks'
 import type { BotLook } from '@/services/types'
 
+export type BotFormHandle = {
+  submit: () => Promise<boolean>
+  isDirty: () => boolean
+}
+
 type BotFormProps = {
   title: string
-  submitLabel: string
+  mode: 'create' | 'edit'
   defaultValues: BotFormValues
   usedLooks: BotLook[]
   appliesToTables?: string[]
   onSubmit: (values: BotFormValues) => void | Promise<void>
   onClose: () => void
-  dirtyGuard?: boolean
 }
 
-export function BotForm({
-  title,
-  submitLabel,
-  defaultValues,
-  usedLooks,
-  appliesToTables = [],
-  onSubmit,
-  onClose,
-}: BotFormProps) {
+export const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
+  {
+    title,
+    mode,
+    defaultValues,
+    usedLooks,
+    appliesToTables = [],
+    onSubmit,
+    onClose,
+  },
+  ref,
+) {
   const form = useForm<BotFormValues>({
     resolver: zodResolver(botFormSchema),
     defaultValues,
     mode: 'onSubmit',
   })
   const values = form.watch()
-  const unchanged = JSON.stringify(values) === JSON.stringify(defaultValues)
+  const typedName = values.name.trim()
+  const submitLabel =
+    mode === 'edit'
+      ? 'Save changes'
+      : typedName
+        ? `Add ${typedName} to the table`
+        : 'Add to the table'
+
+  useImperativeHandle(ref, () => ({
+    submit: async () => {
+      let saved = false
+      await form.handleSubmit(async (next) => {
+        await onSubmit(next)
+        saved = true
+      })()
+      return saved
+    },
+    isDirty: () => form.formState.isDirty,
+  }))
 
   return (
     <form
@@ -66,6 +92,13 @@ export function BotForm({
           label="Name"
           error={form.formState.errors.name?.message}
           {...form.register('name')}
+        />
+      </div>
+      <div className="mt-4">
+        <TextField
+          label="Role"
+          error={form.formState.errors.role?.message}
+          {...form.register('role')}
         />
       </div>
       <p className="mt-4 mb-2 text-small font-medium text-muted">Personality</p>
@@ -108,11 +141,11 @@ export function BotForm({
           type="submit"
           variant="primary"
           className="w-full"
-          disabled={unchanged && title.startsWith('Edit')}
+          disabled={mode === 'edit' && !form.formState.isDirty}
         >
           {submitLabel}
         </Button>
       </div>
     </form>
   )
-}
+})

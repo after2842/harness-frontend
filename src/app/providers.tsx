@@ -1,7 +1,9 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useMemo, type ReactNode } from 'react'
 import { createLocalStorage, createMockRoundtableService } from '@/services'
 import { ServiceContext } from './serviceContext'
-import { useRoundtableStore } from './store'
+import { createRoundtableStore } from './store'
+import { StoreProvider } from './storeContext'
+import { useRoundtableStore } from './useRoundtableStore'
 
 const defaultService = createMockRoundtableService({
   storage: typeof localStorage === 'undefined' ? undefined : createLocalStorage(),
@@ -12,21 +14,27 @@ type AppProvidersProps = {
   service?: typeof defaultService
 }
 
+function CatalogLoader({ children }: { children: ReactNode }) {
+  const loadCatalog = useRoundtableStore((state) => state.loadCatalog)
+
+  useEffect(() => {
+    void loadCatalog()
+  }, [loadCatalog])
+
+  return children
+}
+
 export function AppProviders({
   children,
   service = defaultService,
 }: AppProvidersProps) {
-  const bindService = useRoundtableStore((state) => state.bindService)
-  const loadCatalog = useRoundtableStore((state) => state.loadCatalog)
-  const boundService = useRoundtableStore((state) => state.service)
+  const store = useMemo(() => createRoundtableStore(service), [service])
 
-  if (boundService !== service) {
-    bindService(service)
-  }
-
-  useEffect(() => {
-    void loadCatalog()
-  }, [loadCatalog, service])
-
-  return <ServiceContext.Provider value={service}>{children}</ServiceContext.Provider>
+  return (
+    <ServiceContext.Provider value={service}>
+      <StoreProvider store={store}>
+        <CatalogLoader>{children}</CatalogLoader>
+      </StoreProvider>
+    </ServiceContext.Provider>
+  )
 }

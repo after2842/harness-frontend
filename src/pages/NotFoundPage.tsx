@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { BotAvatar } from '@/features/bots'
 import { Button } from '@/components/ui'
 import { Brand } from '@/app/layout/Brand'
-import { useRoundtableStore } from '@/app/store'
+import { useRoundtableStore } from '@/app/useRoundtableStore'
 
 export function NotFoundPage() {
   const tables = useRoundtableStore((state) => state.tables)

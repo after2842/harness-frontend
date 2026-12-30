@@ -72,7 +72,7 @@ export function PromptComposer({
       >
         <div
           className={cn(
-            'relative flex w-[min(400px,86vw)] flex-col items-center justify-center gap-4 border-[1.5px] border-ink bg-surface px-14 py-12',
+            'relative flex w-[min(400px,86vw)] flex-col items-center justify-center gap-4 border-[1.5px] border-ink bg-surface px-14 py-12 transition-colors duration-120 ease-soft hover:border-muted has-[textarea:focus]:border-ink has-[textarea:focus]:shadow-[inset_0_0_0_1px_var(--ink)]',
             long ? 'w-[min(500px,100%)] rounded-lg' : 'aspect-square rounded-full',
           )}
         >
@@ -126,12 +126,13 @@ export function PromptComposer({
           />
           <Button
             type="submit"
-            variant="primary"
+            variant="accent"
             disabled={!canStart}
+            aria-busy={submitting}
             className="min-h-12 gap-2.5 pr-1.5 text-body"
           >
             {submitLabel}
-            <span className="grid size-8 place-items-center rounded-full bg-accent text-ink">
+            <span className="grid size-8 place-items-center rounded-full bg-ink text-on-ink">
               <svg
                 width="18"
                 height="18"

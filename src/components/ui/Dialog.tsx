@@ -24,10 +24,10 @@ export function Dialog({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 bg-overlay" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-overlay" />
         <DialogPrimitive.Content
           className={cn(
-            'fixed top-1/2 left-1/2 w-[min(370px,90vw)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-line-strong bg-surface p-6 text-ink',
+            'fixed top-1/2 left-1/2 z-50 w-[min(370px,90vw)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-line-strong bg-surface p-6 text-ink',
           )}
           onOpenAutoFocus={(event) => {
             if (initialFocus !== 'cancel') {

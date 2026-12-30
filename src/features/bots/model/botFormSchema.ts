@@ -10,6 +10,8 @@ export const BOT_SHAPES = [
   'diamond',
   'hex',
   'dome',
+  'capsule',
+  'flower',
 ] as const
 
 export const BOT_JOB_MAX = 200

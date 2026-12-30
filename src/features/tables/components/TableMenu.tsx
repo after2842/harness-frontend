@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button, Dialog, IconButton, Menu, MoreIcon, TextField } from '@/components/ui'
-import { useRoundtableStore } from '@/app/store'
+import { useRoundtableStore } from '@/app/useRoundtableStore'
 import { TABLE_TITLE_MAX_LENGTH } from '../model/constants'
 import { normalizeTableTitle } from '../model/tables'
 

@@ -1,0 +1,137 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useParams } from 'react-router'
+import { describe, expect, it } from 'vitest'
+import { AppProviders } from '@/app/providers'
+import { AppShell } from '@/app/layout/AppShell'
+import { TablePage } from '@/pages/TablePage'
+import { createMemoryStorage, createMockRoundtableService } from '@/services'
+import { createSeedSnapshot } from '@/services/mock/seed'
+
+function TableRoute() {
+  const { tableId } = useParams()
+  return <TablePage key={tableId} />
+}
+
+function renderTable(path: string) {
+  const service = createMockRoundtableService({
+    storage: createMemoryStorage(createSeedSnapshot()),
+  })
+  return {
+    service,
+    ...render(
+      <AppProviders service={service}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route path="/tables/:tableId" element={<TableRoute />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </AppProviders>,
+    ),
+  }
+}
+
+describe('table bot management', () => {
+  it('adds an available bot to the table', async () => {
+    const user = userEvent.setup()
+    const { service } = renderTable('/tables/table_newsletter')
+    await screen.findByRole('heading', { name: 'Newsletter' })
+    await user.click(screen.getByRole('button', { name: '+ Add a bot' }))
+    await user.click(await screen.findByRole('button', { name: /Sam/ }))
+    expect(await service.getTable('table_newsletter')).toMatchObject({
+      botIds: expect.arrayContaining(['sam']),
+    })
+    expect(await screen.findByRole('button', { name: 'Sam' })).toBeVisible()
+  })
+
+  it('replaces a seated bot and keeps the outgoing bot in the collection', async () => {
+    const user = userEvent.setup()
+    const { service } = renderTable('/tables/table_launch')
+    await screen.findByRole('heading', { name: 'Product launch' })
+    await user.click(screen.getByRole('button', { name: 'Maya' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Replace' }))
+    await user.click(await screen.findByRole('button', { name: /Wren/ }))
+    const table = await service.getTable('table_launch')
+    expect(table?.botIds).toContain('wren')
+    expect(table?.botIds).not.toContain('maya')
+    expect((await service.listBots()).some((bot) => bot.id === 'maya')).toBe(true)
+  })
+
+  it('creates a replacement bot instead of adding a seventh seat', async () => {
+    const user = userEvent.setup()
+    const { service } = renderTable('/tables/table_launch')
+    await screen.findByRole('heading', { name: 'Product launch' })
+    await user.click(screen.getByRole('button', { name: 'Maya' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Replace' }))
+    await user.click(screen.getByRole('button', { name: 'Create a new bot' }))
+    await user.type(screen.getByLabelText('What’s their job?'), 'Keeps notes.')
+    await user.type(screen.getByLabelText('Name'), 'Rio')
+    await user.type(screen.getByLabelText('Role'), 'Scribe')
+    await user.click(screen.getByRole('button', { name: 'Add Rio to the table' }))
+    const table = await service.getTable('table_launch')
+    expect(table?.botIds).toHaveLength(3)
+    expect(table?.botIds).not.toContain('maya')
+    expect((await service.listBots()).some((bot) => bot.name === 'Rio')).toBe(true)
+  })
+
+  it('removes a bot and restores that seat with undo', async () => {
+    const user = userEvent.setup()
+    const { service } = renderTable('/tables/table_launch')
+    await screen.findByRole('heading', { name: 'Product launch' })
+    await user.click(screen.getByRole('button', { name: 'Maya' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Remove from table' }))
+    expect(await screen.findByText('Removed Maya')).toBeVisible()
+    expect((await service.getTable('table_launch'))?.botIds).not.toContain('maya')
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect((await service.getTable('table_launch'))?.botIds).toContain('maya')
+  })
+
+  it('does not carry a removal undo onto another table', async () => {
+    const user = userEvent.setup()
+    renderTable('/tables/table_launch')
+    await screen.findByRole('heading', { name: 'Product launch' })
+    await user.click(screen.getByRole('button', { name: 'Maya' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Remove from table' }))
+    expect(await screen.findByText('Removed Maya')).toBeVisible()
+    await user.click(screen.getByRole('link', { name: /Newsletter/, hidden: true }))
+    expect(await screen.findByRole('heading', { name: 'Newsletter' })).toBeVisible()
+    expect(screen.queryByText('Removed Maya')).not.toBeInTheDocument()
+  })
+
+  it('blocks adding a seventh bot and explains the limit', async () => {
+    const user = userEvent.setup()
+    const { service } = renderTable('/tables/table_launch')
+    await screen.findByRole('heading', { name: 'Product launch' })
+    for (const name of ['Otis', 'Wren', 'Leo']) {
+      await user.click(screen.getByRole('button', { name: '+ Add a bot' }))
+      await user.click(await screen.findByRole('button', { name: new RegExp(name) }))
+    }
+    expect((await service.getTable('table_launch'))?.botIds).toHaveLength(6)
+    const add = screen.getByRole('button', { name: 'Add a bot' })
+    expect(add).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByText('This table already has 6 bots.')).toBeVisible()
+  })
+
+  it('asks before discarding unsaved bot edits and saves from the dialog', async () => {
+    const user = userEvent.setup()
+    const { service } = renderTable('/tables/table_launch')
+    await screen.findByRole('heading', { name: 'Product launch' })
+    await user.click(screen.getByRole('button', { name: 'Maya' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Maya' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
+    const job = screen.getByLabelText('What’s their job?')
+    await user.clear(job)
+    await user.type(job, 'Turns goals into a weekly plan.')
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeVisible()
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect((await service.getBot('maya'))?.job).toBe('Turns goals into a weekly plan.')
+  })
+})

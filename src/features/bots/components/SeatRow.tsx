@@ -33,14 +33,13 @@ export function SeatRow({
               className={cn(
                 'grid size-14 place-items-center rounded-full',
                 selected ? 'bg-fill' : null,
-                speaking ? '-translate-y-1.5' : null,
+                speaking ? '-translate-y-2' : null,
               )}
             >
               <BotAvatar
                 look={bot.look}
                 personality={bot.personality}
                 size={44}
-                title={bot.name}
               />
             </span>
             <span className={cn('max-w-20 truncate', speaking ? 'font-bold' : null)}>

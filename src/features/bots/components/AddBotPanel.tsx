@@ -42,7 +42,9 @@ export function AddBotPanel({
         </p>
       ) : null}
       {atLimit ? (
-        <p className="mb-4 text-small">This table already has 6 bots.</p>
+        <p id="add-bot-limit" className="mb-4 text-small">
+          This table already has {MAX_BOTS_PER_TABLE} bots.
+        </p>
       ) : (
         <Button className="mb-4 w-full" onClick={onCreate}>
           Create a new bot
@@ -59,8 +61,13 @@ export function AddBotPanel({
               <button
                 type="button"
                 className="flex min-h-tap w-full items-center gap-3 border-b border-line py-3 text-left"
-                disabled={atLimit}
-                onClick={() => onAdd(bot.id)}
+                aria-disabled={atLimit}
+                aria-describedby={atLimit ? 'add-bot-limit' : undefined}
+                onClick={() => {
+                  if (!atLimit) {
+                    onAdd(bot.id)
+                  }
+                }}
               >
                 <BotAvatar look={bot.look} personality={bot.personality} size={36} />
                 <span className="min-w-0 flex-1">
