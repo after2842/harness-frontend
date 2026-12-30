@@ -173,6 +173,137 @@ describe('mock Roundtable service', () => {
     )
   })
 
+  it('keeps Move to Lisbon on the general scenario', async () => {
+    const service = createMockRoundtableService({
+      storage: createMemoryStorage(createSeedSnapshot()),
+    })
+    const table = await service.createTable({ prompt: 'Move to Lisbon' })
+    expect(table.awaitingScenario).toBeFalsy()
+    expect(table.botIds).toEqual(['maya', 'theo', 'sam'])
+    expect(table.conversation.decision?.question).toBe('How do you want to start?')
+  })
+
+  it('answers a fact question with Sam and starts a scenario from a chip', async () => {
+    const service = createMockRoundtableService({
+      storage: createMemoryStorage(createSeedSnapshot()),
+    })
+    const table = await service.createTable({ prompt: 'What is photosynthesis?' })
+    expect(table.awaitingScenario).toBe(true)
+    expect(table.botIds).toEqual(['sam'])
+    expect(table.conversation.decision).toBeNull()
+    expect(table.summary.facts).toEqual([])
+    const reply = table.conversation.timeline.at(-1)
+    expect(reply?.kind).toBe('message')
+    if (reply?.kind === 'message' && reply.message.kind === 'bot') {
+      expect(reply.message.text).toContain('sample answers')
+    }
+
+    const again = await service.sendMessage({
+      tableId: table.id,
+      text: 'Who is Ada Lovelace?',
+    })
+    expect(again.awaitingScenario).toBe(true)
+    expect(again.botIds).toEqual(['sam'])
+
+    const started = await service.sendMessage({
+      tableId: table.id,
+      text: 'Grow my newsletter',
+    })
+    expect(started.awaitingScenario).toBe(false)
+    expect(started.title).toBe('Newsletter growth')
+    expect(started.botIds).toEqual(expect.arrayContaining(['wren', 'maya', 'sam']))
+    expect(started.botIds).toHaveLength(3)
+    expect(started.conversation.decision?.question).toBe(
+      'How should we grow this month?',
+    )
+  })
+
+  it('keeps a renamed fact table title when a scenario starts', async () => {
+    const service = createMockRoundtableService({
+      storage: createMemoryStorage(createSeedSnapshot()),
+    })
+    const table = await service.createTable({ prompt: 'How does rain form?' })
+    await service.renameTable(table.id, 'Weather notes')
+    const started = await service.sendMessage({
+      tableId: table.id,
+      text: 'Make my first hire',
+    })
+    expect(started.title).toBe('Weather notes')
+    expect(started.conversation.decision?.question).toBe(
+      'How should we make the first hire?',
+    )
+  })
+
+  it('shows a newsletter plan after undo ends and keeps it after reload', async () => {
+    let current = 5_000
+    const storage = createMemoryStorage(createSeedSnapshot())
+    const service = createMockRoundtableService({
+      storage,
+      now: () => current,
+    })
+    const table = await service.createTable({
+      prompt: 'Help me grow my newsletter',
+    })
+    const option = table.conversation.decision?.options.find(
+      (item) => item.title === 'Newsletter swaps',
+    )
+    expect(option).toBeTruthy()
+    await service.chooseDecision(table.id, option!.id)
+    expect((await service.getTable(table.id))?.conversation.plan).toBeFalsy()
+
+    current += UNDO_WINDOW_MS
+    const settled = await service.getTable(table.id)
+    expect(settled?.conversation.decision?.status).toBe('resolved')
+    expect(settled?.conversation.plan?.choiceLabel).toBe('Newsletter swaps')
+    expect(settled?.summary.shortLine).toBe('Newsletter swaps')
+    expect(
+      settled?.conversation.timeline.some(
+        (entry) =>
+          entry.kind === 'message' &&
+          entry.message.kind === 'bot' &&
+          entry.message.text === 'I’ll draft a short pitch for three newsletters.',
+      ),
+    ).toBe(false)
+
+    const reloaded = createMockRoundtableService({
+      storage,
+      now: () => current,
+    })
+    expect((await reloaded.getTable(table.id))?.conversation.plan?.leftOut).toBe(
+      'paid referral rewards',
+    )
+  })
+
+  it('keeps the launch follow-up and the custom one-line reply', async () => {
+    let current = 8_000
+    const service = createMockRoundtableService({
+      storage: createMemoryStorage(createSeedSnapshot()),
+      now: () => current,
+    })
+    await service.chooseDecision('table_launch', 'opt_waitlist')
+    current += UNDO_WINDOW_MS
+    const launch = await service.getTable('table_launch')
+    expect(launch?.conversation.plan).toBeFalsy()
+    const followUp = launch?.conversation.timeline.at(-1)
+    expect(followUp?.kind).toBe('message')
+    if (followUp?.kind === 'message' && followUp.message.kind === 'bot') {
+      expect(followUp.message.text).toBe('I’ll have a first draft ready by Tuesday.')
+    }
+
+    const customTable = await service.createTable({
+      prompt: 'Help me grow my newsletter',
+    })
+    await service.customAnswerDecision(customTable.id, 'Ask readers to forward one issue')
+    current += UNDO_WINDOW_MS
+    const custom = await service.getTable(customTable.id)
+    expect(custom?.conversation.plan).toBeFalsy()
+    const customReply = custom?.conversation.timeline.at(-1)
+    expect(customReply?.kind).toBe('message')
+    if (customReply?.kind === 'message' && customReply.message.kind === 'bot') {
+      expect(customReply.message.text).toBe('Got it. I’ll turn that into a first step.')
+    }
+  })
+
   it('does not let a removed bot reply', async () => {
     const service = createMockRoundtableService({
       storage: createMemoryStorage(createSeedSnapshot()),

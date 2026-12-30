@@ -139,6 +139,16 @@ const conversationSchema = z.object({
   decision: decisionSchema.nullable(),
   pendingTurns: z.array(pendingTurnSchema),
   pausedTurns: z.array(pendingTurnSchema),
+  plan: z
+    .object({
+      choiceLabel: z.string(),
+      steps: z.array(z.object({ when: z.string(), text: z.string() })),
+      leftOut: z.string(),
+      dissentBotId: z.string(),
+      dissentText: z.string(),
+    })
+    .nullable()
+    .optional(),
 })
 
 const tableSchema = z.object({
@@ -153,6 +163,8 @@ const tableSchema = z.object({
   conversation: conversationSchema,
   updatedAt: z.string(),
   lastPreview: z.string(),
+  awaitingScenario: z.boolean().optional(),
+  titleEdited: z.boolean().optional(),
 })
 
 export const snapshotSchema = z.object({

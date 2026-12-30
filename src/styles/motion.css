@@ -1,0 +1,44 @@
+/* One-shot speaking motion. Seat avatars only; avatars beside messages stay still.
+   Add .is-speaking when a bot starts its turn. */
+/* Replaces the existing -translate-y-2 on the 56px seat wrapper in SeatRow; do not stack both.
+   Needs at least 18px above the 44px avatar (SeatRow has 12px padding + 6px inset). */
+.seat-avatar { transform-origin: 50% 100%; transition: transform 250ms ease; }
+
+/* Warm: One soft bounce */
+.seat-avatar.is-speaking[data-personality="Warm"] { animation: speak-warm 500ms ease-in-out forwards; }
+@keyframes speak-warm {
+  0% { transform: translateY(0px) rotate(0deg) scale(1, 1); }
+  18% { transform: translateY(1px) rotate(0deg) scale(1.06, 0.93); }
+  50% { transform: translateY(-13px) rotate(0deg) scale(0.97, 1.04); }
+  80% { transform: translateY(-7px) rotate(0deg) scale(1.02, 0.98); }
+  100% { transform: translateY(-8px) rotate(0deg) scale(1, 1); }
+}
+
+/* Direct: One quick nod */
+.seat-avatar.is-speaking[data-personality="Direct"] { animation: speak-direct 300ms ease-in-out forwards; }
+@keyframes speak-direct {
+  0% { transform: translateY(0px) rotate(0deg) scale(1, 1); }
+  35% { transform: translateY(3px) rotate(0deg) scale(1, 0.94); }
+  75% { transform: translateY(-9px) rotate(0deg) scale(1, 1); }
+  100% { transform: translateY(-8px) rotate(0deg) scale(1, 1); }
+}
+
+/* Playful: A hop with one tilt */
+.seat-avatar.is-speaking[data-personality="Playful"] { animation: speak-playful 500ms ease-in-out forwards; }
+@keyframes speak-playful {
+  0% { transform: translateY(0px) rotate(0deg) scale(1, 1); }
+  45% { transform: translateY(-13px) rotate(-8deg) scale(1, 1); }
+  100% { transform: translateY(-8px) rotate(0deg) scale(1, 1); }
+}
+
+/* Calm: A slow float up */
+.seat-avatar.is-speaking[data-personality="Calm"] { animation: speak-calm 900ms ease-in-out forwards; }
+@keyframes speak-calm {
+  0% { transform: translateY(0px) rotate(0deg) scale(1, 1); }
+  100% { transform: translateY(-8px) rotate(0deg) scale(1, 1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seat-avatar.is-speaking[data-personality] { animation: none; transform: translateY(-8px); }
+  .seat-avatar { transition: none; }
+}
