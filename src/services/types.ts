@@ -8,7 +8,7 @@ export type OptionId = string
 export type Personality = 'Warm' | 'Direct' | 'Calm' | 'Playful'
 
 export type BotShape =
-  'circle' | 'triangle' | 'square' | 'arch' | 'pill' | 'diamond' | 'hex'
+  'circle' | 'triangle' | 'square' | 'arch' | 'pill' | 'diamond' | 'hex' | 'dome'
 
 export type BotLook = {
   shape: BotShape

@@ -11,7 +11,7 @@ describe('mock Roundtable service', () => {
 
   it('seeds the locked example tables and bots', async () => {
     const service = createMockRoundtableService({
-      storage: createMemoryStorage(),
+      storage: createMemoryStorage(createSeedSnapshot()),
     })
     const tables = await service.listTables()
     const bots = await service.listBots()
@@ -106,7 +106,7 @@ describe('mock Roundtable service', () => {
   })
 
   it('restores mock state from storage after a reload', async () => {
-    const storage = createMemoryStorage()
+    const storage = createMemoryStorage(createSeedSnapshot())
     const first = createMockRoundtableService({ storage })
     await first.renameTable('table_newsletter', 'Weekly letter')
 
@@ -117,6 +117,22 @@ describe('mock Roundtable service', () => {
 
   it('persists mock state in localStorage', async () => {
     localStorage.removeItem(STORAGE_KEY)
+    const seeded = createMockRoundtableService({
+      storage: createMemoryStorage(createSeedSnapshot()),
+    })
+    const snapshot = {
+      bots: await seeded.listBots(),
+      tables: await Promise.all(
+        (await seeded.listTables()).map(async (item) => {
+          const table = await seeded.getTable(item.id)
+          if (!table) {
+            throw new Error('Seed table missing')
+          }
+          return table
+        }),
+      ),
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot))
     const first = createMockRoundtableService({ storage: createLocalStorage() })
     await first.renameTable('table_hiring', 'First hire')
 

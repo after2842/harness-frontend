@@ -1,4 +1,5 @@
 import type { Bot, Table, TableListItem } from '@/services/types'
+import { TABLE_TITLE_MAX_LENGTH, TABLE_TITLE_MIN_LENGTH } from './constants'
 
 export function toTableListItem(table: Table): TableListItem {
   const waitingDecisionQuestion =
@@ -94,4 +95,54 @@ export function filterBots(bots: Bot[], query: string): Bot[] {
   return bots.filter((bot) =>
     matchesSearch(`${bot.name} ${bot.role} ${bot.job}`, trimmed),
   )
+}
+
+export function sortTablesForList(tables: TableListItem[]): {
+  waiting: TableListItem[]
+  rest: TableListItem[]
+} {
+  const waiting = tables.filter((table) => table.waitingDecisionQuestion)
+  const rest = tables
+    .filter((table) => !table.waitingDecisionQuestion)
+    .slice()
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+  return { waiting, rest }
+}
+
+export function normalizeTableTitle(title: string): string | null {
+  const trimmed = title.trim()
+  if (
+    trimmed.length < TABLE_TITLE_MIN_LENGTH ||
+    trimmed.length > TABLE_TITLE_MAX_LENGTH
+  ) {
+    return null
+  }
+  return trimmed
+}
+
+export function formatTableTime(iso: string, now = Date.now()): string {
+  const then = Date.parse(iso)
+  if (Number.isNaN(then)) {
+    return ''
+  }
+  const deltaMs = Math.max(0, now - then)
+  const minute = 60_000
+  const hour = 60 * minute
+  const day = 24 * hour
+  if (deltaMs < minute) {
+    return 'Now'
+  }
+  if (deltaMs < hour) {
+    return `${Math.floor(deltaMs / minute)}m`
+  }
+  if (deltaMs < day) {
+    return `${Math.floor(deltaMs / hour)}h`
+  }
+  if (deltaMs < 7 * day) {
+    return new Date(then).toLocaleDateString('en-US', { weekday: 'short' })
+  }
+  return new Date(then).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  })
 }

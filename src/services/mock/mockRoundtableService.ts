@@ -31,7 +31,7 @@ import type {
   Table,
   TableId,
 } from '@/services/types'
-import { createSeedSnapshot, DEFAULT_NEW_TABLE_BOT_IDS } from './seed'
+import { createFreshSnapshot, DEFAULT_NEW_TABLE_BOT_IDS } from './seed'
 import type { SnapshotStorage } from './storage'
 
 export type MockServiceOptions = {
@@ -50,7 +50,7 @@ export function createMockRoundtableService(
   const now = options.now ?? (() => Date.now())
   const autoAdvance = options.autoAdvance ?? true
   const storage = options.storage
-  let snapshot = cloneSnapshot(storage?.read() ?? createSeedSnapshot(new Date(now())))
+  let snapshot = cloneSnapshot(storage?.read() ?? createFreshSnapshot())
   const undoTimers = new Map<TableId, ReturnType<typeof setTimeout>>()
 
   const persist = () => {
@@ -262,7 +262,11 @@ export function createMockRoundtableService(
 
     async renameTable(tableId, title) {
       const table = getTableOrThrow(tableId)
-      const next = { ...table, title: title.trim() || table.title, updatedAt: isoNow() }
+      const trimmed = title.trim()
+      if (trimmed.length < 1 || trimmed.length > 40) {
+        throw new Error('Use 1 to 40 characters.')
+      }
+      const next = { ...table, title: trimmed, updatedAt: isoNow() }
       replaceTable(next)
       return next
     },

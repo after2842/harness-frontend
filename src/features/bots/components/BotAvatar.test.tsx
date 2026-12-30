@@ -14,4 +14,15 @@ describe('BotAvatar', () => {
     expect(container.querySelector('svg')).toHaveAttribute('aria-label', 'Maya')
     expect(container.querySelectorAll('path').length).toBeGreaterThan(1)
   })
+
+  it('uses two dots below 28px', () => {
+    const { container } = render(
+      <BotAvatar
+        look={{ shape: 'circle', outlined: false }}
+        personality="Warm"
+        size={22}
+      />,
+    )
+    expect(container.querySelectorAll('circle').length).toBeGreaterThan(1)
+  })
 })

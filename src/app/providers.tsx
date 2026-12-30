@@ -16,10 +16,16 @@ export function AppProviders({
   children,
   service = defaultService,
 }: AppProvidersProps) {
+  const bindService = useRoundtableStore((state) => state.bindService)
   const loadCatalog = useRoundtableStore((state) => state.loadCatalog)
+  const boundService = useRoundtableStore((state) => state.service)
+
+  if (boundService !== service) {
+    bindService(service)
+  }
 
   useEffect(() => {
-    void loadCatalog(service)
+    void loadCatalog()
   }, [loadCatalog, service])
 
   return <ServiceContext.Provider value={service}>{children}</ServiceContext.Provider>

@@ -9,12 +9,14 @@ export const BOT_LOOKS: BotLook[] = [
   { shape: 'pill', outlined: false },
   { shape: 'diamond', outlined: false },
   { shape: 'hex', outlined: false },
+  { shape: 'dome', outlined: false },
   { shape: 'circle', outlined: true },
   { shape: 'triangle', outlined: true },
   { shape: 'square', outlined: true },
   { shape: 'arch', outlined: true },
   { shape: 'diamond', outlined: true },
   { shape: 'hex', outlined: true },
+  { shape: 'dome', outlined: true },
 ]
 
 export function lookKey(look: BotLook): string {

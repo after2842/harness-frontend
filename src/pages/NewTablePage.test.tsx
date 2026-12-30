@@ -6,7 +6,7 @@ import { createMemoryStorage, createMockRoundtableService } from '@/services'
 import { NewTablePage } from './NewTablePage'
 
 describe('NewTablePage', () => {
-  it('has a way back to the tables list', () => {
+  it('has a way back to the tables list', async () => {
     const service = createMockRoundtableService({ storage: createMemoryStorage() })
     render(
       <AppProviders service={service}>
@@ -15,7 +15,7 @@ describe('NewTablePage', () => {
         </MemoryRouter>
       </AppProviders>,
     )
-    expect(screen.getByRole('link', { name: 'Back to tables' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Back to tables' })).toHaveAttribute(
       'href',
       '/tables',
     )

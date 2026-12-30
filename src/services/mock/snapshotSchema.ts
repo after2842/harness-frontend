@@ -1,0 +1,155 @@
+import { z } from 'zod'
+import type { RoundtableSnapshot } from '@/services/types'
+
+const personalitySchema = z.enum(['Warm', 'Direct', 'Calm', 'Playful'])
+const shapeSchema = z.enum([
+  'circle',
+  'triangle',
+  'square',
+  'arch',
+  'pill',
+  'diamond',
+  'hex',
+  'dome',
+])
+
+const lookSchema = z.object({
+  shape: shapeSchema,
+  outlined: z.boolean(),
+})
+
+const botSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  role: z.string(),
+  job: z.string(),
+  personality: personalitySchema,
+  look: lookSchema,
+})
+
+const messageSchema = z.discriminatedUnion('kind', [
+  z.object({
+    id: z.string(),
+    kind: z.literal('user'),
+    text: z.string(),
+    addressedBotId: z.string().optional(),
+    createdAt: z.string(),
+  }),
+  z.object({
+    id: z.string(),
+    kind: z.literal('bot'),
+    botId: z.string(),
+    text: z.string(),
+    createdAt: z.string(),
+  }),
+  z.object({
+    id: z.string(),
+    kind: z.literal('system'),
+    text: z.string(),
+    createdAt: z.string(),
+  }),
+])
+
+const discussionSchema = z.object({
+  id: z.string(),
+  status: z.enum(['live', 'complete']),
+  participantBotIds: z.array(z.string()),
+  lines: z.array(z.object({ botId: z.string(), text: z.string() })),
+  conclusion: z.string().optional(),
+  dissent: z
+    .object({
+      botId: z.string(),
+      reason: z.string(),
+    })
+    .optional(),
+})
+
+const decisionSchema = z.object({
+  id: z.string(),
+  question: z.string(),
+  options: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      detail: z.string(),
+      reason: z.string(),
+      backerBotIds: z.array(z.string()),
+    }),
+  ),
+  status: z.enum(['open', 'pending', 'resolved']),
+  choice: z
+    .union([
+      z.object({ kind: z.literal('option'), optionId: z.string() }),
+      z.object({ kind: z.literal('custom'), text: z.string() }),
+    ])
+    .optional(),
+  undoExpiresAt: z.number().optional(),
+})
+
+const pendingTurnSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('join'), botId: z.string() }),
+  z.object({ kind: z.literal('botMessage'), botId: z.string(), text: z.string() }),
+  z.object({ kind: z.literal('startDiscussion'), discussion: discussionSchema }),
+  z.object({
+    kind: z.literal('discussionLine'),
+    discussionId: z.string(),
+    line: z.object({ botId: z.string(), text: z.string() }),
+  }),
+  z.object({
+    kind: z.literal('endDiscussion'),
+    discussionId: z.string(),
+    conclusion: z.string(),
+    dissent: z.object({ botId: z.string(), reason: z.string() }).optional(),
+  }),
+  z.object({ kind: z.literal('openDecision'), decision: decisionSchema }),
+  z.object({ kind: z.literal('reply'), botId: z.string(), text: z.string() }),
+])
+
+const conversationSchema = z.object({
+  phase: z.enum([
+    'joining',
+    'discussing',
+    'awaitingDecision',
+    'undoWindow',
+    'idle',
+    'stopped',
+  ]),
+  botsArrived: z.boolean(),
+  seatedBotIds: z.array(z.string()),
+  askOnlyBotId: z.string().nullable(),
+  timeline: z.array(
+    z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('message'), message: messageSchema }),
+      z.object({ kind: z.literal('discussion'), discussionId: z.string() }),
+      z.object({ kind: z.literal('decision'), decisionId: z.string() }),
+    ]),
+  ),
+  discussions: z.record(z.string(), discussionSchema),
+  decision: decisionSchema.nullable(),
+  pendingTurns: z.array(pendingTurnSchema),
+  pausedTurns: z.array(pendingTurnSchema),
+})
+
+const tableSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  prompt: z.string(),
+  botIds: z.array(z.string()),
+  summary: z.object({
+    shortLine: z.string(),
+    facts: z.array(z.object({ label: z.string(), value: z.string() })),
+  }),
+  conversation: conversationSchema,
+  updatedAt: z.string(),
+  lastPreview: z.string(),
+})
+
+export const snapshotSchema = z.object({
+  bots: z.array(botSchema),
+  tables: z.array(tableSchema),
+})
+
+export function parseSnapshot(value: unknown): RoundtableSnapshot | null {
+  const result = snapshotSchema.safeParse(value)
+  return result.success ? result.data : null
+}
