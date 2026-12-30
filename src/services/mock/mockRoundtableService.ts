@@ -287,6 +287,9 @@ export function createMockRoundtableService(
       if (table.botIds.includes(botId)) {
         return table
       }
+      if (table.botIds.length >= 6) {
+        throw new Error('This table already has 6 bots.')
+      }
       const conversation = {
         ...table.conversation,
         seatedBotIds: [...table.conversation.seatedBotIds, botId],
