@@ -216,7 +216,7 @@ export function TablePage() {
                 }
               }}
               onAskOnly={() => {
-                void askOnlyBot(table.id, menuBot.id)
+                void askOnlyBot(table.id, menuBot.id).catch(() => undefined)
                 setMenuBot(null)
               }}
               onReplace={() => {
@@ -268,7 +268,7 @@ export function TablePage() {
                 void resumeDecisionUndo(table.id)
               }}
               onClearAskOnly={() => {
-                void askOnlyBot(table.id, null)
+                void askOnlyBot(table.id, null).catch(() => undefined)
               }}
             />
             <section className="mt-6 text-center">
@@ -314,7 +314,7 @@ export function TablePage() {
               void resumeDecisionUndo(table.id)
             }}
             onClearAskOnly={() => {
-              void askOnlyBot(table.id, null)
+              void askOnlyBot(table.id, null).catch(() => undefined)
             }}
           />
         )}

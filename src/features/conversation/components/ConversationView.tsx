@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BotAvatar } from '@/features/bots/components/BotAvatar'
+import { BotAvatar } from '@/features/bots'
 import {
   Button,
   IconButton,
@@ -233,7 +233,7 @@ export function ConversationView({
       ) : null}
 
       <form
-        className="mb-4 flex items-end gap-1 rounded-[28px] border border-line-strong bg-surface py-1.5 pr-1.5 pl-3 hover:border-muted has-[textarea:focus]:border-ink"
+        className="mb-4 flex min-w-0 items-end gap-1 rounded-[28px] border border-line-strong bg-surface py-1.5 pr-1.5 pl-3 hover:border-muted has-[textarea:focus]:border-ink"
         onSubmit={(event) => {
           event.preventDefault()
           if (draft.trim()) {
@@ -243,7 +243,7 @@ export function ConversationView({
         }}
       >
         {asked ? (
-          <span className="mb-1.5 inline-flex min-h-tap items-center gap-1.5 rounded-full bg-fill px-2">
+          <span className="mb-1.5 inline-flex min-h-tap max-w-[42%] items-center gap-1.5 rounded-full bg-fill px-2">
             <BotAvatar look={asked.look} personality={asked.personality} size={22} />
             <span className="text-small font-medium">{asked.name}</span>
             <button
@@ -265,7 +265,7 @@ export function ConversationView({
           rows={1}
           placeholder={composerPlaceholder}
           aria-label={composerPlaceholder}
-          className="min-h-tap flex-1 resize-none bg-transparent py-2.5 text-body outline-none"
+          className="min-h-tap min-w-0 flex-1 resize-none bg-transparent py-2.5 text-body outline-none"
           onChange={(event) => setDraft(event.target.value)}
         />
         {showStop ? (
@@ -311,8 +311,10 @@ function BotLine({
       <div className="min-w-0 flex-1">
         <p className="flex items-baseline gap-2 text-small">
           <b className="font-medium">{bot?.name ?? 'Bot'}</b>
-          {bot?.role ? (
-            <span className="text-meta text-muted">{bot.role}</span>
+          {bot ? (
+            <span className="inline-block max-w-48 truncate text-meta text-muted">
+              {bot.role.trim() || bot.job}
+            </span>
           ) : null}
           {badge ? (
             <span className="ml-auto rounded-full border border-line-strong px-2 text-meta font-bold">
@@ -377,23 +379,14 @@ function DiscussionBlock({
     )
   }
 
-  const earlierLines = live ? discussion.lines.slice(0, -1) : discussion.lines
   const currentLine = live ? discussion.lines.at(-1) : undefined
+  const stoppedLines = stopped && !expanded ? discussion.lines : []
 
   return (
     <section className="mb-5">
-      {live
-        ? earlierLines.map((line, lineIndex) => (
-            <BotLine
-              key={`${discussion.id}-earlier-${lineIndex}`}
-              bot={bots.get(line.botId)}
-              text={line.text}
-            />
-          ))
-        : null}
       <button
         type="button"
-        className="flex min-h-tap w-full items-center gap-2 text-left text-small font-medium text-muted"
+        className="inline-flex min-h-tap max-w-full items-center gap-2 text-left text-small font-medium text-muted"
         onClick={canFold ? onToggle : undefined}
         aria-expanded={canFold ? expanded : undefined}
       >
@@ -407,14 +400,12 @@ function DiscussionBlock({
             />
           ))}
         </span>
-        <span className="flex-1">{label}</span>
-        {discussion.lines.length > 0 && !compact ? (
-          <span>
-            {discussion.lines.length}
-            {canFold ? (expanded ? ' ▴' : ' ▾') : null}
-          </span>
-        ) : canFold ? (
+        <span>{label}</span>
+        {canFold ? (
           <span aria-hidden="true">{expanded ? '▴' : '▾'}</span>
+        ) : null}
+        {discussion.lines.length > 0 && !compact ? (
+          <span className="ml-1">{discussion.lines.length}</span>
         ) : null}
       </button>
 
@@ -424,6 +415,13 @@ function DiscussionBlock({
           {currentLine.text}
         </p>
       ) : null}
+      {stoppedLines.map((line, lineIndex) => (
+        <BotLine
+          key={`${discussion.id}-stopped-${lineIndex}`}
+          bot={bots.get(line.botId)}
+          text={line.text}
+        />
+      ))}
 
       {folded && !compact ? (
         <>
@@ -622,21 +620,23 @@ function DecisionBlock({
               }}
             >
               <p className="font-medium">Something else</p>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
+              <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
                 <input
                   autoFocus
                   value={customText}
                   onChange={(event) => onCustomText(event.target.value)}
                   placeholder="Type your own answer"
                   aria-label="Something else"
-                  className="min-h-tap min-w-0 flex-1 rounded-md border border-line-strong px-3"
+                  className="min-h-tap w-full min-w-0 rounded-md border border-line-strong px-3 sm:flex-1"
                 />
-                <Button type="button" variant="ghost" onClick={() => onCustomOpen(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit" variant="primary" disabled={!customText.trim()}>
-                  Choose
-                </Button>
+                <div className="flex justify-end gap-2">
+                  <Button type="button" variant="ghost" onClick={() => onCustomOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" variant="primary" disabled={!customText.trim()}>
+                    Choose
+                  </Button>
+                </div>
               </div>
             </form>
           ) : (
