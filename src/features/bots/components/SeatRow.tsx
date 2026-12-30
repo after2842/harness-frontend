@@ -4,15 +4,19 @@ import { cn } from '@/lib/cn'
 
 type SeatRowProps = {
   bots: Bot[]
+  joiningBots?: Bot[]
   selectedBotId?: string | null
   speakingBotId?: string | null
+  askOnlyBotId?: string | null
   onSelect: (bot: Bot, trigger: HTMLButtonElement) => void
 }
 
 export function SeatRow({
   bots,
+  joiningBots = [],
   selectedBotId,
   speakingBotId,
+  askOnlyBotId,
   onSelect,
 }: SeatRowProps) {
   return (
@@ -20,11 +24,15 @@ export function SeatRow({
       {bots.map((bot) => {
         const speaking = speakingBotId === bot.id
         const selected = selectedBotId === bot.id
+        const dimmed = Boolean(askOnlyBotId && askOnlyBotId !== bot.id)
         return (
           <button
             key={bot.id}
             type="button"
-            className="flex min-w-16 flex-col items-center gap-1 text-small font-medium"
+            className={cn(
+              'flex min-w-16 flex-col items-center gap-1 text-small font-medium',
+              dimmed ? 'opacity-40' : null,
+            )}
             aria-haspopup="menu"
             aria-expanded={selected}
             onClick={(event) => onSelect(bot, event.currentTarget)}
@@ -55,6 +63,17 @@ export function SeatRow({
           </button>
         )
       })}
+      {joiningBots.map((bot) => (
+        <div
+          key={bot.id}
+          className="flex min-w-16 flex-col items-center gap-1 text-small font-medium text-muted"
+        >
+          <span className="grid size-14 place-items-center rounded-full border border-dashed border-line-strong">
+            <BotAvatar look={bot.look} personality={bot.personality} size={28} />
+          </span>
+          <span>Joining</span>
+        </div>
+      ))}
     </div>
   )
 }

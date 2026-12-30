@@ -6,6 +6,7 @@ import {
   startUndoWindow,
   undoDecisionChoice,
 } from '@/features/decisions/model/decision'
+import { neutralReply } from '@/services/mock/replies'
 import type {
   BotId,
   ConversationState,
@@ -15,12 +16,6 @@ import type {
   PendingTurn,
   TimelineEntry,
 } from '@/services/types'
-
-const GENERIC_REPLIES = [
-  'Good point. I’ll factor that into the plan.',
-  'Let me look into that and come back with two options.',
-  'That works for me. I’ll adjust my part.',
-] as const
 
 export function createEmptyConversation(seatedBotIds: BotId[]): ConversationState {
   return {
@@ -61,7 +56,7 @@ export function seatedReplyBot(
 }
 
 export function replyTextForTurn(index: number): string {
-  return GENERIC_REPLIES[index % GENERIC_REPLIES.length] ?? GENERIC_REPLIES[0]
+  return neutralReply(index)
 }
 
 function appendMessage(state: ConversationState, message: Message): ConversationState {
@@ -279,7 +274,6 @@ export function interject(
     return {
       ...withReply,
       phase: withReply.decision?.status === 'open' ? 'awaitingDecision' : 'idle',
-      askOnlyBotId: null,
     }
   }
 
@@ -307,7 +301,6 @@ export function interject(
     ...withReply,
     phase: 'discussing',
     pendingTurns: continued,
-    askOnlyBotId: null,
   }
 }
 

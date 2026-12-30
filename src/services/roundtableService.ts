@@ -38,4 +38,8 @@ export type RoundtableService = {
   chooseDecision(tableId: TableId, optionId: string): Promise<Table>
   customAnswerDecision(tableId: TableId, text: string): Promise<Table>
   undoDecision(tableId: TableId): Promise<Table>
+  pauseDecisionUndo(tableId: TableId): Promise<Table>
+  resumeDecisionUndo(tableId: TableId): Promise<Table>
+
+  subscribeToTable(tableId: TableId, listener: (table: Table) => void): () => void
 }

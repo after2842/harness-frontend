@@ -26,7 +26,22 @@ export function titleFromPrompt(prompt: string): string {
 }
 
 export function lastPreviewFromTable(table: Table): string {
-  const decision = table.conversation.decision
+  const conversation = table.conversation
+  if (conversation.phase === 'joining' || !conversation.botsArrived) {
+    return 'Bots are joining'
+  }
+  if (conversation.phase === 'stopped') {
+    return 'Discussion stopped'
+  }
+  const live = Object.values(conversation.discussions).find(
+    (discussion) => discussion.status === 'live',
+  )
+  if (live) {
+    const count = live.participantBotIds.length || conversation.seatedBotIds.length
+    return `${count} bots discussing`
+  }
+
+  const decision = conversation.decision
   if (decision?.status === 'resolved' && decision.choice) {
     if (decision.choice.kind === 'custom') {
       return `You chose ${decision.choice.text}`

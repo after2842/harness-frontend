@@ -14,7 +14,9 @@ export {
   DownIcon,
   MentionIcon,
   MoreIcon,
+  PlayIcon,
   PlusIcon,
   SearchIcon,
   SendIcon,
+  StopIcon,
 } from './icons'

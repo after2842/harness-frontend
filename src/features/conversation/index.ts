@@ -12,3 +12,4 @@ export {
   undoOpenDecision,
   visibleReplyAfterInterjection,
 } from './model/conversation'
+export { ConversationView } from './components/ConversationView'
