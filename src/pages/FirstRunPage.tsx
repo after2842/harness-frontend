@@ -11,6 +11,7 @@ export function FirstRunPage() {
   const catalogError = useRoundtableStore((state) => state.catalogError)
   const loadCatalog = useRoundtableStore((state) => state.loadCatalog)
   const createTable = useRoundtableStore((state) => state.createTable)
+  const actionError = useRoundtableStore((state) => state.actionError)
 
   useEffect(() => {
     if (!catalogLoading && tables.length > 0) {
@@ -50,6 +51,11 @@ export function FirstRunPage() {
           void navigate(`/tables/${table.id}`)
         }}
       />
+      {actionError ? (
+        <p className="px-6 pb-6 text-center text-small" role="alert">
+          {actionError}
+        </p>
+      ) : null}
     </main>
   )
 }

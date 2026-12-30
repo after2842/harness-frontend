@@ -1,5 +1,5 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { cn } from '@/lib/cn'
 
 type DialogProps = {
@@ -9,7 +9,7 @@ type DialogProps = {
   description?: string
   children?: ReactNode
   footer?: ReactNode
-  initialFocus?: 'cancel' | 'first'
+  initialFocusRef?: RefObject<HTMLElement | null>
 }
 
 export function Dialog({
@@ -19,7 +19,7 @@ export function Dialog({
   description,
   children,
   footer,
-  initialFocus = 'first',
+  initialFocusRef,
 }: DialogProps) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -30,20 +30,11 @@ export function Dialog({
             'fixed top-1/2 left-1/2 z-50 w-[min(370px,90vw)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-line-strong bg-surface p-6 text-ink',
           )}
           onOpenAutoFocus={(event) => {
-            if (initialFocus !== 'cancel') {
+            if (!initialFocusRef?.current) {
               return
             }
-            const root = event.currentTarget
-            if (!(root instanceof HTMLElement)) {
-              return
-            }
-            const cancel = [...root.querySelectorAll('button')].find(
-              (button) => button.textContent === 'Cancel',
-            )
-            if (cancel) {
-              event.preventDefault()
-              cancel.focus()
-            }
+            event.preventDefault()
+            initialFocusRef.current.focus()
           }}
         >
           <DialogPrimitive.Title className="font-display text-title">

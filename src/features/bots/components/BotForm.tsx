@@ -44,6 +44,7 @@ export const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
     mode: 'onSubmit',
   })
   const values = form.watch()
+  const dirty = form.formState.isDirty
   const typedName = values.name.trim()
   const submitLabel =
     mode === 'edit'
@@ -61,7 +62,7 @@ export const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
       })()
       return saved
     },
-    isDirty: () => form.formState.isDirty,
+    isDirty: () => dirty,
   }))
 
   return (

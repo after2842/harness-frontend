@@ -15,6 +15,7 @@ import {
   filterBots,
   filterTables,
   lastPreviewFromTable,
+  normalizeTableTitle,
   toTableListItem,
 } from '@/features/tables/model/tables'
 import { UNDO_WINDOW_MS } from '@/lib/constants'
@@ -341,8 +342,8 @@ export function createMockRoundtableService(
 
     async renameTable(tableId, title) {
       const table = getTableOrThrow(tableId)
-      const trimmed = title.trim()
-      if (trimmed.length < 1 || trimmed.length > 40) {
+      const trimmed = normalizeTableTitle(title)
+      if (!trimmed) {
         throw new Error('Use 1 to 40 characters.')
       }
       const next = { ...table, title: trimmed, updatedAt: isoNow() }

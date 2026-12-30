@@ -125,6 +125,11 @@ export function filterBots(bots: Bot[], query: string): Bot[] {
   )
 }
 
+export function firstTableForList(tables: TableListItem[]): TableListItem | undefined {
+  const { waiting, rest } = sortTablesForList(tables)
+  return waiting[0] ?? rest[0]
+}
+
 export function sortTablesForList(tables: TableListItem[]): {
   waiting: TableListItem[]
   rest: TableListItem[]

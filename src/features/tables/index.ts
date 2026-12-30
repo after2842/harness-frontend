@@ -3,6 +3,7 @@ export {
   botsForTable,
   filterBots,
   filterTables,
+  firstTableForList,
   formatTableTime,
   lastPreviewFromTable,
   normalizeTableTitle,

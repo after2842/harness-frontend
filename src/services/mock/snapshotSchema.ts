@@ -158,7 +158,7 @@ const tableSchema = z.object({
 export const snapshotSchema = z.object({
   bots: z.array(botSchema),
   tables: z.array(tableSchema),
-})
+}) satisfies z.ZodType<RoundtableSnapshot>
 
 export function parseSnapshot(value: unknown): RoundtableSnapshot | null {
   const result = snapshotSchema.safeParse(value)

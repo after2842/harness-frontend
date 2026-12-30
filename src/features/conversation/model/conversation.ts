@@ -34,9 +34,9 @@ export function createEmptyConversation(seatedBotIds: BotId[]): ConversationStat
 export function canStopConversation(state: ConversationState): boolean {
   return (
     state.botsArrived &&
-    (state.phase === 'discussing' || state.pendingTurns.length > 0) &&
     state.phase !== 'joining' &&
-    state.phase !== 'stopped'
+    state.phase !== 'stopped' &&
+    state.pendingTurns.some((turn) => turn.kind !== 'openDecision')
   )
 }
 

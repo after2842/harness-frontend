@@ -172,36 +172,53 @@ export function createRoundtableStore(service: RoundtableService) {
       },
 
       async createTable(prompt) {
-        const table = await service.createTable({ prompt })
-        const tables = await service.listTables()
-        set({
-          tables,
-          currentTableId: table.id,
-          tableLoads: {
-            ...get().tableLoads,
-            [table.id]: { status: 'ready', table },
-          },
-        })
-        return table
+        try {
+          const table = await service.createTable({ prompt })
+          const tables = await service.listTables()
+          set({
+            tables,
+            currentTableId: table.id,
+            actionError: null,
+            tableLoads: {
+              ...get().tableLoads,
+              [table.id]: { status: 'ready', table },
+            },
+          })
+          return table
+        } catch (error) {
+          set({ actionError: errorMessage(error, 'Could not create that table.') })
+          throw error
+        }
       },
 
       async renameTable(tableId, title) {
-        const table = await service.renameTable(tableId, title)
-        await get().loadCatalog()
-        rememberTable(table)
-        return table
+        try {
+          const table = await service.renameTable(tableId, title)
+          await get().loadCatalog()
+          rememberTable(table)
+          return table
+        } catch (error) {
+          set({ actionError: errorMessage(error, 'Could not rename this table.') })
+          throw error
+        }
       },
 
       async deleteTable(tableId) {
-        await service.deleteTable(tableId)
-        const nextLoads = { ...get().tableLoads }
-        delete nextLoads[tableId]
-        await get().loadCatalog()
-        set({
-          tableLoads: nextLoads,
-          currentTableId:
-            get().currentTableId === tableId ? null : get().currentTableId,
-        })
+        try {
+          await service.deleteTable(tableId)
+          const nextLoads = { ...get().tableLoads }
+          delete nextLoads[tableId]
+          await get().loadCatalog()
+          set({
+            actionError: null,
+            tableLoads: nextLoads,
+            currentTableId:
+              get().currentTableId === tableId ? null : get().currentTableId,
+          })
+        } catch (error) {
+          set({ actionError: errorMessage(error, 'Could not delete this table.') })
+          throw error
+        }
       },
 
       async addBot(tableId, botId) {

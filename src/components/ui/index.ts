@@ -8,6 +8,7 @@ export type { MenuItem } from './Menu'
 export { TextField } from './TextField'
 export {
   AlertIcon,
+  ArrowRightIcon,
   BackIcon,
   CheckIcon,
   ChevronIcon,
