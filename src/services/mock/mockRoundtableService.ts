@@ -101,7 +101,7 @@ export function createMockRoundtableService(
     if (turn.kind === 'join') {
       return JOIN_DELAY_MS
     }
-    if (turn.kind === 'discussionLine') {
+    if (turn.kind === 'discussionLine' || turn.kind === 'openDecision') {
       return LINE_DELAY_MS
     }
     return TURN_DELAY_MS

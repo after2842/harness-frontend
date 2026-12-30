@@ -118,9 +118,9 @@ describe('table bot management', () => {
     const user = userEvent.setup()
     const { service } = renderTable('/tables/table_launch')
     await screen.findByRole('heading', { name: 'Product launch' })
-    expect(screen.getByText('3 bots discussed this')).toBeVisible()
-    expect(screen.getByText('Most favor a one-page waitlist.')).toBeVisible()
-    await user.click(screen.getAllByRole('button', { name: 'Choose' })[0]!)
+    expect(screen.getByText('See all 8 messages')).toBeVisible()
+    expect(screen.queryByText('Most favor a one-page waitlist.')).not.toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: /Choose/ })[0]!)
     expect(await screen.findByText(/Starting in/)).toBeVisible()
     expect((await service.getTable('table_launch'))?.conversation.decision?.status).toBe(
       'pending',
@@ -136,7 +136,7 @@ describe('table bot management', () => {
     const { service } = renderTable('/tables/table_launch')
     await screen.findByRole('heading', { name: 'Product launch' })
     await user.type(
-      screen.getByLabelText('Or type your own answer'),
+      screen.getByLabelText('Ask the table a question'),
       'What would the waitlist include?',
     )
     await user.click(screen.getByRole('button', { name: 'Send' }))

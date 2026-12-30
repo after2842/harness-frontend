@@ -79,7 +79,7 @@ export function TablesList({ showBrand = true }: TablesListProps) {
         {waiting.length > 0 ? (
           <section>
             <p className="flex items-center gap-2 px-1 pt-2 pb-2 text-meta font-bold">
-              <span className="inline-block size-2.5 rounded-full bg-ink shadow-[0_0_0_3px_var(--accent)]" />
+              <span className="inline-block size-2.5 rounded-full bg-accent" />
               Your call
             </p>
             {waiting.map((table) => (

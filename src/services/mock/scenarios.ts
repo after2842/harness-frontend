@@ -136,7 +136,7 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
       },
     ],
     summary: {
-      shortLine: 'Mar 12 · $2,000',
+      shortLine: 'Mar 12 · $2,000 · Launch page open',
       facts: [
         { label: 'Launch date', value: 'March 12' },
         { label: 'Budget', value: '$2,000' },

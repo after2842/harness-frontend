@@ -125,12 +125,12 @@ export function TablePage() {
   )
   const nextTurn = table.conversation.pendingTurns[0]
   const speakingBotId =
-    table.conversation.phase === 'stopped'
-      ? undefined
-      : (liveDiscussion?.lines.at(-1)?.botId ??
+    table.conversation.phase === 'joining' || table.conversation.phase === 'discussing'
+      ? (liveDiscussion?.lines.at(-1)?.botId ??
         (nextTurn?.kind === 'botMessage' || nextTurn?.kind === 'reply'
           ? nextTurn.botId
           : undefined))
+      : undefined
 
   return (
     <div className="flex min-h-dvh">
@@ -323,7 +323,7 @@ export function TablePage() {
             <span>Removed {removedBot.name}</span>
             <button
               type="button"
-              className="min-h-tap px-3 font-medium text-accent underline"
+              className="min-h-tap px-3 font-medium text-on-ink underline"
               onClick={() => {
                 void addBot(table.id, removedBot.id)
                   .then(() => setRemovedBot(null))

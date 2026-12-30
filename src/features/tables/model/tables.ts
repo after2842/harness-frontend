@@ -11,7 +11,7 @@ export function toTableListItem(table: Table): TableListItem {
     id: table.id,
     title: table.title,
     botIds: table.botIds,
-    lastPreview: table.lastPreview,
+    lastPreview: lastPreviewFromTable(table),
     updatedAt: table.updatedAt,
     waitingDecisionQuestion,
   }
@@ -42,7 +42,10 @@ export function lastPreviewFromTable(table: Table): string {
   }
 
   const decision = conversation.decision
-  if (decision?.status === 'resolved' && decision.choice) {
+  if (
+    (decision?.status === 'pending' || decision?.status === 'resolved') &&
+    decision.choice
+  ) {
     if (decision.choice.kind === 'custom') {
       return `You chose ${decision.choice.text}`
     }
@@ -51,6 +54,13 @@ export function lastPreviewFromTable(table: Table): string {
       ? decision.options.find((item) => item.id === optionId)
       : undefined
     return option ? `You chose ${option.title}` : table.lastPreview
+  }
+
+  const concluded = Object.values(conversation.discussions).find(
+    (discussion) => discussion.status === 'complete' && discussion.conclusion,
+  )
+  if (concluded?.conclusion && decision?.status !== 'open') {
+    return concluded.conclusion
   }
 
   for (let index = table.conversation.timeline.length - 1; index >= 0; index -= 1) {

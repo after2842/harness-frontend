@@ -1,6 +1,7 @@
 import { createContext } from 'react'
 import { createStore } from 'zustand/vanilla'
 import type { Bot, BotDraft, RoundtableService, Table, TableListItem } from '@/services'
+import { toTableListItem } from '@/features/tables/model/tables'
 
 export type TableLoadState = {
   table: Table | null
@@ -60,8 +61,13 @@ function errorMessage(error: unknown, fallback: string): string {
 export function createRoundtableStore(service: RoundtableService) {
   return createStore<RoundtableStore>((set, get) => {
     const rememberTable = (table: Table) => {
+      const item = toTableListItem(table)
+      const tables = get().tables.some((entry) => entry.id === table.id)
+        ? get().tables.map((entry) => (entry.id === table.id ? item : entry))
+        : [item, ...get().tables]
       set({
         actionError: null,
+        tables,
         tableLoads: {
           ...get().tableLoads,
           [table.id]: { table, loading: false, error: null, missing: false },
@@ -126,6 +132,9 @@ export function createRoundtableStore(service: RoundtableService) {
           if (get().currentTableId !== tableId) {
             return
           }
+          if (table) {
+            rememberTable(table)
+          }
           set({
             tableLoads: {
               ...get().tableLoads,
@@ -157,6 +166,10 @@ export function createRoundtableStore(service: RoundtableService) {
 
       async refreshTable(tableId) {
         const table = await service.getTable(tableId)
+        if (table) {
+          rememberTable(table)
+          return
+        }
         set({
           tableLoads: {
             ...get().tableLoads,
@@ -164,7 +177,7 @@ export function createRoundtableStore(service: RoundtableService) {
               table,
               loading: false,
               error: null,
-              missing: table === null,
+              missing: true,
             },
           },
         })

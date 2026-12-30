@@ -5,6 +5,7 @@ import {
   IconButton,
   MentionIcon,
   PlayIcon,
+  PlusIcon,
   SendIcon,
   StopIcon,
 } from '@/components/ui'
@@ -49,6 +50,7 @@ export function ConversationView({
   const [customOpen, setCustomOpen] = useState(false)
   const [customText, setCustomText] = useState('')
   const [followLatest, setFollowLatest] = useState(true)
+  const [showEarlier, setShowEarlier] = useState<Record<string, boolean>>({})
   const scroller = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -73,16 +75,25 @@ export function ConversationView({
   const composerPlaceholder = asked
     ? `Ask ${asked.name}`
     : decisionOpen
-      ? customOpen
-        ? 'Ask the table a question'
-        : 'Or type your own answer'
+      ? 'Ask the table a question'
       : 'Message the table'
+  const decisionVisible = Boolean(conversation.decision)
+  const nextTurn = conversation.pendingTurns[0]
+  const liveDiscussion = Object.values(conversation.discussions).some(
+    (discussion) => discussion.status === 'live',
+  )
+  const typingBot =
+    !liveDiscussion &&
+    conversation.phase !== 'stopped' &&
+    (nextTurn?.kind === 'botMessage' || nextTurn?.kind === 'reply')
+      ? botById.get(nextTurn.botId)
+      : undefined
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div
         ref={scroller}
-        className="mt-4 min-h-0 flex-1 overflow-auto pb-4"
+        className="relative mt-4 min-h-0 flex-1 overflow-auto pb-4"
         onScroll={(event) => {
           const node = event.currentTarget
           const distance = node.scrollHeight - node.scrollTop - node.clientHeight
@@ -130,11 +141,19 @@ export function ConversationView({
                 discussion={discussion}
                 bots={botById}
                 stopped={conversation.phase === 'stopped'}
+                decisionVisible={decisionVisible}
                 expanded={Boolean(expanded[discussion.id])}
+                showEarlier={Boolean(showEarlier[discussion.id])}
                 onToggle={() =>
                   setExpanded((current) => ({
                     ...current,
                     [discussion.id]: !current[discussion.id],
+                  }))
+                }
+                onShowEarlier={() =>
+                  setShowEarlier((current) => ({
+                    ...current,
+                    [discussion.id]: true,
                   }))
                 }
               />
@@ -159,6 +178,33 @@ export function ConversationView({
             />
           )
         })}
+        {typingBot ? (
+          <p className="mb-4 flex items-center gap-3 text-muted">
+            <BotAvatar
+              look={typingBot.look}
+              personality={typingBot.personality}
+              size={28}
+            />
+            <span className="rounded-full bg-fill px-3 py-1 text-small">
+              {typingBot.name} is replying
+            </span>
+          </p>
+        ) : null}
+        {!followLatest ? (
+          <button
+            type="button"
+            className="sticky bottom-2 mx-auto flex min-h-tap items-center rounded-full bg-ink px-4 text-small font-medium text-on-ink"
+            onClick={() => {
+              setFollowLatest(true)
+              const node = scroller.current
+              if (node) {
+                node.scrollTop = node.scrollHeight
+              }
+            }}
+          >
+            New messages
+          </button>
+        ) : null}
       </div>
 
       {pending ? (
@@ -226,10 +272,12 @@ export function ConversationView({
           <button
             type="button"
             className="mb-0.5 inline-flex min-h-tap items-center gap-2 rounded-full bg-ink px-4 text-small font-medium text-on-ink"
+            aria-label="Stop all"
             onClick={onStop}
           >
             <StopIcon size={16} />
-            Stop all
+            <span className="md:hidden">Stop</span>
+            <span className="hidden md:inline">Stop all</span>
           </button>
         ) : (
           <IconButton
@@ -246,17 +294,30 @@ export function ConversationView({
   )
 }
 
-function BotLine({ bot, text }: { bot: Bot | undefined; text: string }) {
+function BotLine({
+  bot,
+  text,
+  badge,
+}: {
+  bot: Bot | undefined
+  text: string
+  badge?: string
+}) {
   return (
     <div className="mb-4 flex gap-3">
       {bot ? (
         <BotAvatar look={bot.look} personality={bot.personality} size={28} />
       ) : null}
-      <div className="min-w-0">
-        <p className="text-small">
+      <div className="min-w-0 flex-1">
+        <p className="flex items-baseline gap-2 text-small">
           <b className="font-medium">{bot?.name ?? 'Bot'}</b>
           {bot?.role ? (
-            <span className="ml-2 text-meta text-muted">{bot.role}</span>
+            <span className="text-meta text-muted">{bot.role}</span>
+          ) : null}
+          {badge ? (
+            <span className="ml-auto rounded-full border border-line-strong px-2 text-meta font-bold">
+              {badge}
+            </span>
           ) : null}
         </p>
         <p className="mt-0.5">{text}</p>
@@ -269,14 +330,20 @@ function DiscussionBlock({
   discussion,
   bots,
   stopped,
+  decisionVisible,
   expanded,
+  showEarlier,
   onToggle,
+  onShowEarlier,
 }: {
   discussion: Discussion
   bots: Map<string, Bot>
   stopped: boolean
+  decisionVisible: boolean
   expanded: boolean
+  showEarlier: boolean
   onToggle: () => void
+  onShowEarlier: () => void
 }) {
   const participants = discussion.participantBotIds
     .map((id) => bots.get(id))
@@ -287,11 +354,14 @@ function DiscussionBlock({
   const folded = canFold && !expanded
   const live = discussion.status === 'live'
   const count = participants.length || discussion.lines.length
-  const label = stopped
-    ? 'Discussion stopped'
-    : live
-      ? `${count} bots discussing`
-      : `${count} bots discussed this`
+  const compact = decisionVisible && canFold
+  const label = compact
+    ? `See all ${discussion.lines.length} messages`
+    : stopped
+      ? 'Discussion stopped'
+      : live
+        ? `${count} bots discussing`
+        : `${count} bots discussed this`
 
   if (!canFold && !live && !stopped) {
     return (
@@ -307,8 +377,20 @@ function DiscussionBlock({
     )
   }
 
+  const earlierLines = live ? discussion.lines.slice(0, -1) : discussion.lines
+  const currentLine = live ? discussion.lines.at(-1) : undefined
+
   return (
     <section className="mb-5">
+      {live
+        ? earlierLines.map((line, lineIndex) => (
+            <BotLine
+              key={`${discussion.id}-earlier-${lineIndex}`}
+              bot={bots.get(line.botId)}
+              text={line.text}
+            />
+          ))
+        : null}
       <button
         type="button"
         className="flex min-h-tap w-full items-center gap-2 text-left text-small font-medium text-muted"
@@ -326,15 +408,24 @@ function DiscussionBlock({
           ))}
         </span>
         <span className="flex-1">{label}</span>
-        {discussion.lines.length > 0 ? (
+        {discussion.lines.length > 0 && !compact ? (
           <span>
             {discussion.lines.length}
             {canFold ? (expanded ? ' ▴' : ' ▾') : null}
           </span>
+        ) : canFold ? (
+          <span aria-hidden="true">{expanded ? '▴' : '▾'}</span>
         ) : null}
       </button>
 
-      {folded ? (
+      {currentLine ? (
+        <p className="mt-2 rounded-md bg-fill px-3 py-2">
+          <b className="font-medium">{bots.get(currentLine.botId)?.name}</b>{' '}
+          {currentLine.text}
+        </p>
+      ) : null}
+
+      {folded && !compact ? (
         <>
           {discussion.conclusion ? (
             <p className="mt-2 font-display text-title">{discussion.conclusion}</p>
@@ -357,34 +448,50 @@ function DiscussionBlock({
             </p>
           ) : null}
         </>
-      ) : (
-        <div className="mt-2">
-          {canFold && discussion.conclusion ? (
-            <>
-              <p className="font-display text-title">{discussion.conclusion}</p>
-              <button
-                type="button"
-                className="mt-2 text-small text-muted"
-                onClick={onToggle}
-              >
-                Show {Math.max(0, discussion.lines.length - 3)} earlier
-              </button>
-            </>
-          ) : null}
-          {discussion.lines.map((line, lineIndex) => {
-            const latest = live && lineIndex === discussion.lines.length - 1
-            return (
-              <div
-                key={`${discussion.id}-${lineIndex}`}
-                className={latest ? 'rounded-md bg-fill px-2 py-1' : undefined}
-              >
-                <BotLine bot={bots.get(line.botId)} text={line.text} />
-              </div>
-            )
-          })}
-        </div>
-      )}
+      ) : null}
 
+      {expanded && canFold ? (
+        <div className="mt-2">
+          {discussion.conclusion && !decisionVisible ? (
+            <p className="font-display text-title">{discussion.conclusion}</p>
+          ) : null}
+          {!showEarlier && discussion.lines.length > 3 ? (
+            <button
+              type="button"
+              className="mt-2 mb-3 w-full text-center text-small text-muted"
+              onClick={onShowEarlier}
+            >
+              Show {discussion.lines.length - 3} earlier
+            </button>
+          ) : null}
+          {(showEarlier ? discussion.lines : discussion.lines.slice(-3)).map(
+            (line, lineIndex, visible) => {
+              const absoluteIndex = showEarlier
+                ? lineIndex
+                : discussion.lines.length - visible.length + lineIndex
+              const dissenter =
+                discussion.dissent?.botId === line.botId &&
+                absoluteIndex === discussion.lines.length - 1
+              return (
+                <div
+                  key={`${discussion.id}-${absoluteIndex}`}
+                  className={
+                    dissenter
+                      ? 'rounded-md border-l-2 border-ink bg-fill px-2 py-1'
+                      : undefined
+                  }
+                >
+                  <BotLine
+                    bot={bots.get(line.botId)}
+                    text={line.text}
+                    badge={dissenter ? 'Disagrees' : undefined}
+                  />
+                </div>
+              )
+            },
+          )}
+        </div>
+      ) : null}
     </section>
   )
 }
@@ -418,25 +525,30 @@ function DecisionBlock({
 
   if (settled) {
     return (
-      <section className="mb-4 rounded-md bg-fill px-4 py-3">
-        <p className="font-medium">
-          {chosen?.title ?? customChoice ?? 'Your choice'}
-        </p>
-        <p className="text-small text-muted">
-          You chose this
-          {chosen ? ` · ${chosen.detail}` : ''}
-        </p>
+      <section className="mb-4 flex items-start gap-3 rounded-md bg-fill px-4 py-3">
+        <span aria-hidden="true" className="mt-0.5 text-small">
+          ✓
+        </span>
+        <div>
+          <p className="font-medium">
+            {chosen?.title ?? customChoice ?? 'Your choice'}
+          </p>
+          <p className="text-small text-muted">
+            You chose this
+            {chosen ? ` · ${chosen.detail}` : ''}
+          </p>
+        </div>
       </section>
     )
   }
 
   return (
     <section className="mb-4">
-      <p className="flex items-center gap-2 text-small font-bold">
-        <span className="size-2.5 rounded-full bg-ink shadow-[0_0_0_3px_var(--accent)]" />
+      <p className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-small font-bold">
+        <span className="size-2.5 rounded-full bg-accent" />
         Your call
       </p>
-      <h2 className="mt-2 font-display text-title">{decision.question}</h2>
+      <h2 className="mt-3 font-display text-title">{decision.question}</h2>
       <div className="mt-4 grid gap-2.5">
         {decision.options.map((option) => {
           const backers = option.backerBotIds
@@ -450,16 +562,20 @@ function DecisionBlock({
                 ? `${names[0]} backs this.`
                 : `${names.slice(0, -1).join(', ')} & ${names.at(-1)} back this.`
           return (
-            <div
+            <button
               key={option.id}
-              className="flex items-center gap-3 rounded-md border border-line-strong bg-surface px-4 py-3.5"
+              type="button"
+              className="flex w-full min-w-0 items-start gap-3 rounded-md border border-line-strong bg-surface px-4 py-3.5 text-left hover:border-ink"
+              onClick={() => onChoose(option.id)}
             >
               <div className="min-w-0 flex-1">
                 <p>
                   <b className="font-medium">{option.title}</b>
-                  <span className="ml-2 text-small text-muted">{option.detail}</span>
+                  <span className="mt-0.5 block text-small text-muted sm:mt-0 sm:ml-2 sm:inline">
+                    {option.detail}
+                  </span>
                 </p>
-                <p className="mt-1 flex items-start gap-2 text-small">
+                <p className="mt-2 flex items-start gap-2 text-small">
                   <span className="mt-0.5 flex -space-x-1">
                     {backers.map((bot) => (
                       <BotAvatar
@@ -476,11 +592,19 @@ function DecisionBlock({
                   </span>
                 </p>
               </div>
-              <Button onClick={() => onChoose(option.id)}>Choose</Button>
-            </div>
+              <span className="inline-flex min-h-tap shrink-0 items-center rounded-full border-[1.5px] border-line-strong px-5 text-small font-medium">
+                Choose
+              </span>
+            </button>
           )
         })}
-        <div className="rounded-md border border-line-strong p-3">
+        <div
+          className={
+            customOpen
+              ? 'rounded-md border border-line-strong p-3'
+              : 'rounded-md border border-dashed border-line-strong'
+          }
+        >
           {customOpen ? (
             <form
               onSubmit={(event) => {
@@ -491,10 +615,16 @@ function DecisionBlock({
                   onCustomOpen(false)
                 }
               }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  onCustomOpen(false)
+                }
+              }}
             >
               <p className="font-medium">Something else</p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <input
+                  autoFocus
                   value={customText}
                   onChange={(event) => onCustomText(event.target.value)}
                   placeholder="Type your own answer"
@@ -512,9 +642,10 @@ function DecisionBlock({
           ) : (
             <button
               type="button"
-              className="min-h-tap w-full text-left font-medium"
+              className="flex min-h-tap w-full items-center gap-2 px-4 font-medium"
               onClick={() => onCustomOpen(true)}
             >
+              <PlusIcon size={16} />
               Something else
             </button>
           )}
@@ -572,7 +703,7 @@ function UndoToast({
       <span>Starting in {Math.min(remaining, UNDO_WINDOW_MS / 1000)}s</span>
       <button
         type="button"
-        className="min-h-tap px-2 font-medium text-accent"
+        className="min-h-tap px-2 font-medium text-on-ink underline"
         onClick={onUndo}
       >
         Undo
