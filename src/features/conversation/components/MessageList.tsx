@@ -1,0 +1,248 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { BotAvatar } from '@/features/bots'
+import { Chip } from '@/components/ui'
+import { DecisionBlock } from '@/features/decisions'
+import { BotLine, DiscussionBlock } from './DiscussionBlock'
+import type { Bot, Table } from '@/services/types'
+
+type MessageListProps = {
+  table: Table
+  bots: Bot[]
+  customOpen: boolean
+  customText: string
+  onCustomOpen: (open: boolean) => void
+  onCustomText: (text: string) => void
+  onSend: (text: string) => void
+  onChoose: (optionId: string) => void
+  onCustom: (text: string) => void
+}
+
+export function MessageList({
+  table,
+  bots,
+  customOpen,
+  customText,
+  onCustomOpen,
+  onCustomText,
+  onSend,
+  onChoose,
+  onCustom,
+}: MessageListProps) {
+  const conversation = table.conversation
+  const botById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot])), [bots])
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+  const [followLatest, setFollowLatest] = useState(true)
+  const [showEarlier, setShowEarlier] = useState<Record<string, boolean>>({})
+  const [hasUnseen, setHasUnseen] = useState(false)
+  const [announcement, setAnnouncement] = useState('')
+  const scroller = useRef<HTMLDivElement>(null)
+  const seenCount = useRef(conversation.timeline.length)
+  const announcedIds = useRef(new Set<string>())
+  const resultFocused = useRef<string | null>(null)
+
+  useEffect(() => {
+    const node = scroller.current
+    if (node && followLatest) {
+      node.scrollTop = node.scrollHeight
+    }
+  }, [
+    conversation.timeline.length,
+    conversation.discussions,
+    conversation.decision?.status,
+    followLatest,
+  ])
+
+  useEffect(() => {
+    if (conversation.timeline.length > seenCount.current && !followLatest) {
+      setHasUnseen(true)
+    }
+    seenCount.current = conversation.timeline.length
+  }, [conversation.timeline.length, followLatest])
+
+  useEffect(() => {
+    const latestBot = [...conversation.timeline]
+      .reverse()
+      .find(
+        (entry) => entry.kind === 'message' && entry.message.kind === 'bot',
+      )
+    if (
+      latestBot?.kind === 'message' &&
+      latestBot.message.kind === 'bot' &&
+      !announcedIds.current.has(latestBot.message.id)
+    ) {
+      announcedIds.current.add(latestBot.message.id)
+      const bot = botById.get(latestBot.message.botId)
+      setAnnouncement(`${bot?.name ?? 'Bot'}: ${latestBot.message.text}`)
+    }
+  }, [botById, conversation.timeline])
+
+  useEffect(() => {
+    const status = conversation.decision?.status
+    const id = conversation.decision?.id
+    if (!id || (status !== 'pending' && status !== 'resolved')) {
+      return
+    }
+    if (resultFocused.current === `${id}-${status}`) {
+      return
+    }
+    const node = scroller.current?.querySelector<HTMLElement>('[data-decision-result]')
+    if (node) {
+      resultFocused.current = `${id}-${status}`
+      node.focus()
+    }
+  }, [conversation.decision?.id, conversation.decision?.status])
+
+  const decisionVisible = Boolean(conversation.decision)
+  const nextTurn = conversation.pendingTurns[0]
+  const liveDiscussion = Object.values(conversation.discussions).some(
+    (discussion) => discussion.status === 'live',
+  )
+  const typingBot =
+    !liveDiscussion &&
+    conversation.phase !== 'stopped' &&
+    conversation.phase !== 'undoWindow' &&
+    conversation.phase !== 'idle' &&
+    (nextTurn?.kind === 'botMessage' || nextTurn?.kind === 'reply')
+      ? botById.get(nextTurn.botId)
+      : undefined
+  const suggestions = conversation.suggestions ?? []
+  const showSuggestions =
+    suggestions.length > 0 &&
+    conversation.timeline.some(
+      (entry) => entry.kind === 'message' && entry.message.kind === 'bot',
+    )
+
+  return (
+    <div
+      ref={scroller}
+      className="relative mt-4 flex min-h-0 flex-1 flex-col overflow-auto pb-4"
+      onScroll={(event) => {
+        const node = event.currentTarget
+        const distance = node.scrollHeight - node.scrollTop - node.clientHeight
+        const following = distance < 48
+        setFollowLatest(following)
+        if (following) {
+          setHasUnseen(false)
+        }
+      }}
+    >
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </div>
+      {conversation.timeline.map((entry, index) => {
+        if (entry.kind === 'message') {
+          const message = entry.message
+          if (message.kind === 'user') {
+            return (
+              <p
+                key={message.id}
+                className="mb-5 ml-auto w-fit max-w-[80%] self-end rounded-[18px] rounded-br-md bg-fill px-4 py-2.5 break-words whitespace-pre-wrap"
+              >
+                {message.text}
+              </p>
+            )
+          }
+          if (message.kind === 'system') {
+            return (
+              <p
+                key={message.id}
+                className="mb-4 text-center text-small text-muted break-words whitespace-pre-wrap"
+              >
+                {message.text}
+              </p>
+            )
+          }
+          const bot = botById.get(message.botId)
+          return <BotLine key={message.id} bot={bot} text={message.text} />
+        }
+
+        if (entry.kind === 'discussion') {
+          const discussion = conversation.discussions[entry.discussionId]
+          if (!discussion) {
+            return null
+          }
+          return (
+            <DiscussionBlock
+              key={discussion.id}
+              discussion={discussion}
+              bots={botById}
+              stopped={conversation.stoppedDiscussionId === discussion.id}
+              decisionVisible={decisionVisible}
+              expanded={Boolean(expanded[discussion.id])}
+              showEarlier={Boolean(showEarlier[discussion.id])}
+              onToggle={() =>
+                setExpanded((current) => ({
+                  ...current,
+                  [discussion.id]: !current[discussion.id],
+                }))
+              }
+              onShowEarlier={() =>
+                setShowEarlier((current) => ({
+                  ...current,
+                  [discussion.id]: !current[discussion.id],
+                }))
+              }
+            />
+          )
+        }
+
+        const decision = conversation.decision
+        if (!decision || decision.id !== entry.decisionId) {
+          return null
+        }
+        const plan = decision.plan ?? conversation.plan ?? null
+        return (
+          <DecisionBlock
+            key={`${decision.id}-${index}`}
+            decision={{ ...decision, plan }}
+            seatedBotIds={table.botIds}
+            bots={botById}
+            customOpen={customOpen}
+            customText={customText}
+            onCustomOpen={onCustomOpen}
+            onCustomText={onCustomText}
+            onChoose={onChoose}
+            onCustom={onCustom}
+          />
+        )
+      })}
+      {showSuggestions ? (
+        <div className="mb-4 flex flex-wrap gap-2 pl-10">
+          {suggestions.map((chip) => (
+            <Chip key={chip} onClick={() => onSend(chip)}>
+              {chip}
+            </Chip>
+          ))}
+        </div>
+      ) : null}
+      {typingBot ? (
+        <p className="mb-4 flex items-center gap-3 text-muted">
+          <BotAvatar
+            look={typingBot.look}
+            personality={typingBot.personality}
+            size={28}
+          />
+          <span className="rounded-full bg-fill px-3 py-1 text-small">
+            {typingBot.name} is replying
+          </span>
+        </p>
+      ) : null}
+      {hasUnseen ? (
+        <button
+          type="button"
+          className="sticky bottom-2 mx-auto flex min-h-tap items-center rounded-full bg-ink px-4 text-small font-medium text-on-ink"
+          onClick={() => {
+            setFollowLatest(true)
+            setHasUnseen(false)
+            const node = scroller.current
+            if (node) {
+              node.scrollTop = node.scrollHeight
+            }
+          }}
+        >
+          New messages
+        </button>
+      ) : null}
+    </div>
+  )
+}

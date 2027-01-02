@@ -174,6 +174,15 @@ describe('conversation state machine', () => {
     const stopped = stopConversation(discussingState())
     expect(stopped.phase).toBe('stopped')
     expect(stopped.pausedTurns.length).toBeGreaterThan(0)
+    expect(stopped.stoppedDiscussionId).toBe('disc_live')
+    expect(
+      stopped.timeline.some(
+        (entry) =>
+          entry.kind === 'message' &&
+          entry.message.kind === 'system' &&
+          entry.message.text === 'You stopped the bots',
+      ),
+    ).toBe(false)
 
     const resumed = runPendingTurns(resumeConversation(stopped), NOW)
     expect(resumed.phase).not.toBe('stopped')

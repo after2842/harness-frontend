@@ -85,6 +85,18 @@ const decisionSchema = z.object({
       detail: z.string(),
       reason: z.string(),
       backerBotIds: z.array(z.string()),
+      followUp: z.string().optional(),
+      plan: z
+        .object({
+          choiceLabel: z.string(),
+          steps: z.array(z.object({ when: z.string(), text: z.string() })),
+          leftOut: z.string(),
+          dissentBotId: z.string(),
+          dissentText: z.string(),
+        })
+        .optional(),
+      factUpdates: z.record(z.string(), z.string()).optional(),
+      chosenShortLine: z.string().optional(),
     }),
   ),
   status: z.enum(['open', 'pending', 'resolved']),
@@ -95,6 +107,16 @@ const decisionSchema = z.object({
     ])
     .optional(),
   undoExpiresAt: z.number().optional(),
+  plan: z
+    .object({
+      choiceLabel: z.string(),
+      steps: z.array(z.object({ when: z.string(), text: z.string() })),
+      leftOut: z.string(),
+      dissentBotId: z.string(),
+      dissentText: z.string(),
+    })
+    .nullable()
+    .optional(),
 })
 
 const pendingTurnSchema = z.discriminatedUnion('kind', [
@@ -139,6 +161,8 @@ const conversationSchema = z.object({
   decision: decisionSchema.nullable(),
   pendingTurns: z.array(pendingTurnSchema),
   pausedTurns: z.array(pendingTurnSchema),
+  suggestions: z.array(z.string()).optional(),
+  stoppedDiscussionId: z.string().nullable().optional(),
   plan: z
     .object({
       choiceLabel: z.string(),
@@ -170,9 +194,41 @@ const tableSchema = z.object({
 export const snapshotSchema = z.object({
   bots: z.array(botSchema),
   tables: z.array(tableSchema),
-}) satisfies z.ZodType<RoundtableSnapshot>
+})
+
+function migrateTable(
+  table: z.infer<typeof tableSchema>,
+): RoundtableSnapshot['tables'][number] {
+  const { awaitingScenario, ...rest } = table
+  let conversation = rest.conversation
+  if (awaitingScenario && conversation.suggestions === undefined) {
+    conversation = {
+      ...conversation,
+      suggestions: conversation.botsArrived
+        ? ['Grow my newsletter', 'Make my first hire']
+        : [],
+    }
+  }
+  if (
+    conversation.plan &&
+    conversation.decision &&
+    conversation.decision.plan == null
+  ) {
+    conversation = {
+      ...conversation,
+      decision: { ...conversation.decision, plan: conversation.plan },
+    }
+  }
+  return { ...rest, conversation }
+}
 
 export function parseSnapshot(value: unknown): RoundtableSnapshot | null {
   const result = snapshotSchema.safeParse(value)
-  return result.success ? result.data : null
+  if (!result.success) {
+    return null
+  }
+  return {
+    bots: result.data.bots,
+    tables: result.data.tables.map(migrateTable),
+  }
 }

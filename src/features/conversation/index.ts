@@ -4,6 +4,7 @@ export {
   chooseOpenDecision,
   createEmptyConversation,
   interject,
+  isAwaitingScenario,
   removeBotFromConversation,
   resumeConversation,
   runPendingTurns,
@@ -13,3 +14,4 @@ export {
   visibleReplyAfterInterjection,
 } from './model/conversation'
 export { ConversationView } from './components/ConversationView'
+export { useConversation } from './hooks/useConversation'

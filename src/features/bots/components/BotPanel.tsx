@@ -1,6 +1,6 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
 import { Button, Dialog } from '@/components/ui'
-import { tablesWhereBotSits } from '@/features/tables'
+import { tablesWhereBotSits } from '@/lib/tablesWhereBotSits'
 import { useRoundtableStore } from '@/app/useRoundtableStore'
 import { AddBotPanel } from './AddBotPanel'
 import { BotForm, type BotFormHandle } from './BotForm'

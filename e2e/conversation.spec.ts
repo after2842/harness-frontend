@@ -28,8 +28,8 @@ test('folds a finished discussion and resolves a decision with undo', async ({
   await expect(page.getByRole('main').getByText('Your call')).toBeVisible()
 
   await page.getByRole('button', { name: 'Something else' }).click()
-  await page.getByLabel('Something else').fill('Waitlist now, full site by April')
-  await page.getByRole('button', { name: 'Choose' }).last().click()
+  await page.getByRole('textbox', { name: 'Something else' }).fill('Waitlist now, full site by April')
+  await page.getByRole('button', { name: 'Confirm custom answer' }).click()
   await expect(
     page.getByRole('main').getByText('Waitlist now, full site by April'),
   ).toBeVisible()
@@ -45,7 +45,9 @@ test('treats a composer message as chat while a decision is open', async ({
   await page.getByLabel('Ask the table a question').fill('Can the waitlist stay Friday?')
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByText('Can the waitlist stay Friday?')).toBeVisible()
-  await expect(page.getByText('Noted. I’ll keep that in mind as we go.')).toBeVisible()
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: 'Noted. I’ll keep that in mind as we go.' }),
+  ).toBeVisible()
   await expect(page.getByRole('main').getByText('Your call')).toBeVisible()
 })
 
@@ -62,13 +64,14 @@ test('joins bots one by one on a new table and can stop the discussion', async (
   await expect(
     page.getByRole('navigation', { name: 'Tables' }).getByText('Bots are joining'),
   ).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Stop all' })).toBeVisible({
+  await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible({
     timeout: 8_000,
   })
   await expect(
     page
       .getByRole('main')
-      .getByText('Pick the launch date first. I’ll turn it into a week-by-week plan.'),
+      .getByRole('paragraph')
+      .filter({ hasText: 'Pick the launch date first. I’ll turn it into a week-by-week plan.' }),
   ).toBeVisible({ timeout: 8_000 })
   await expect(page.getByRole('main').getByText(/bots discussing/)).toBeVisible({
     timeout: 8_000,
@@ -76,12 +79,12 @@ test('joins bots one by one on a new table and can stop the discussion', async (
   await expect(
     page.getByRole('navigation', { name: 'Tables' }).getByText(/bots discussing/),
   ).toBeVisible()
-  await page.getByRole('button', { name: 'Stop all' }).click()
+  await page.getByRole('button', { name: 'Stop' }).click()
   await expect(page.getByRole('main').getByText('Discussion stopped')).toBeVisible()
   await expect(
     page.getByRole('navigation', { name: 'Tables' }).getByText('Discussion stopped'),
   ).toBeVisible()
-  await expect(page.getByText('You stopped the bots')).toBeVisible()
-  await page.getByRole('button', { name: 'Resume' }).click()
   await expect(page.getByText('You stopped the bots')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Resume' }).click()
+  await expect(page.getByRole('main').getByText('Discussion stopped')).toHaveCount(0)
 })

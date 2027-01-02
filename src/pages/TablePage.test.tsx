@@ -28,7 +28,7 @@ describe('table bot management', () => {
     const user = userEvent.setup()
     const { service } = renderTable('/tables/table_newsletter')
     await screen.findByRole('heading', { name: 'Newsletter' })
-    await user.click(screen.getByRole('button', { name: '+ Add a bot' }))
+    await user.click(screen.getByRole('button', { name: 'Add a bot' }))
     await user.click(await screen.findByRole('button', { name: /Sam/ }))
     expect(await service.getTable('table_newsletter')).toMatchObject({
       botIds: expect.arrayContaining(['sam']),
@@ -97,7 +97,7 @@ describe('table bot management', () => {
     const { service } = renderTable('/tables/table_launch')
     await screen.findByRole('heading', { name: 'Product launch' })
     for (const name of ['Otis', 'Wren', 'Leo']) {
-      await user.click(screen.getByRole('button', { name: '+ Add a bot' }))
+      await user.click(screen.getByRole('button', { name: 'Add a bot' }))
       await user.click(await screen.findByRole('button', { name: new RegExp(name) }))
     }
     expect((await service.getTable('table_launch'))?.botIds).toHaveLength(6)
@@ -204,7 +204,7 @@ describe('table bot management', () => {
       await screen.findByRole('heading', { name: 'What is photosynthesis?' }),
     ).toBeVisible()
     const main = screen.getByRole('main')
-    expect(within(main).getByText(/sample answers/)).toBeVisible()
+    expect(within(main).getAllByText(/sample answers/).length).toBeGreaterThan(0)
     expect(within(main).queryByText('On the table')).not.toBeInTheDocument()
     expect(within(main).getByRole('button', { name: 'Grow my newsletter' })).toBeVisible()
     await user.click(within(main).getByRole('button', { name: 'Grow my newsletter' }))
@@ -234,17 +234,17 @@ describe('table bot management', () => {
           ...pending!.conversation.decision!,
           status: 'resolved' as const,
           undoExpiresAt: undefined,
-        },
-        plan: {
-          choiceLabel: 'Newsletter swaps',
-          steps: [
-            { when: 'Week 1', text: 'List ten newsletters your size' },
-            { when: 'Week 2', text: 'Pitch a swap to three of them' },
-            { when: 'Weeks 3-4', text: 'Run the swaps and count new readers' },
-          ],
-          leftOut: 'paid referral rewards',
-          dissentBotId: 'wren',
-          dissentText: 'Swaps stop bringing readers as soon as you stop pitching.',
+          plan: {
+            choiceLabel: 'Newsletter swaps',
+            steps: [
+              { when: 'Week 1', text: 'List ten newsletters your size' },
+              { when: 'Week 2', text: 'Pitch a swap to three of them' },
+              { when: 'Weeks 3-4', text: 'Run the swaps and count new readers' },
+            ],
+            leftOut: 'paid referral rewards',
+            dissentBotId: 'wren',
+            dissentText: 'Swaps stop bringing readers as soon as you stop pitching.',
+          },
         },
       },
     }
@@ -285,6 +285,38 @@ describe('table bot management', () => {
     renderTable('/tables/missing-table')
     expect(await screen.findByRole('heading', { name: 'This table isn’t here' })).toBeVisible()
     expect(screen.getByRole('link', { name: 'Open Product launch' })).toBeVisible()
-    expect(screen.queryByRole('link', { name: 'New table' })).not.toBeInTheDocument()
+    expect(
+      within(screen.getByRole('main')).queryByRole('link', { name: 'New table' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('sends the composer on Enter and keeps a draft per table', async () => {
+    const user = userEvent.setup()
+    renderTable('/tables/table_launch')
+    await screen.findByRole('heading', { name: 'Product launch' })
+    const composer = screen.getByLabelText('Ask the table a question')
+    await user.type(composer, 'Can Friday stay?')
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('Can Friday stay?')).toBeVisible()
+
+    await user.type(screen.getByLabelText('Ask the table a question'), 'Draft for launch')
+    await user.click(screen.getByRole('link', { name: /Newsletter/, hidden: true }))
+    expect(await screen.findByRole('heading', { name: 'Newsletter' })).toBeVisible()
+    await user.click(screen.getByRole('link', { name: /Product launch/, hidden: true }))
+    expect(await screen.findByRole('heading', { name: 'Product launch' })).toBeVisible()
+    expect(screen.getByLabelText('Ask the table a question')).toHaveValue(
+      'Draft for launch',
+    )
+  })
+
+  it('names each decision Choose button', async () => {
+    renderTable('/tables/table_launch')
+    await screen.findByRole('heading', { name: 'Product launch' })
+    expect(
+      screen.getByRole('button', { name: 'Choose One-page waitlist' }),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Choose Full product site' }),
+    ).toBeVisible()
   })
 })

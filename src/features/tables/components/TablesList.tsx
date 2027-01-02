@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, NavLink } from 'react-router'
-import { Button, IconButton, SearchIcon } from '@/components/ui'
+import { Button, IconButton, PlusIcon, SearchIcon } from '@/components/ui'
 import { useRoundtableStore } from '@/app/useRoundtableStore'
 import {
   botsForIds,
@@ -85,7 +85,7 @@ export function TablesList({ brand }: TablesListProps) {
         {waiting.length > 0 ? (
           <section>
             <p className="flex items-center gap-2 px-1 pt-2 pb-2 text-meta font-bold">
-              <span className="inline-block size-2.5 rounded-full bg-accent" />
+              <span className="inline-block size-2.5 rounded-full bg-ink ring-2 ring-accent" />
               Your call
             </p>
             {waiting.map((table) => (
@@ -142,9 +142,10 @@ export function TablesList({ brand }: TablesListProps) {
       <div className="px-2 pt-3">
         <Link
           to="/tables/new"
-          className="inline-flex min-h-tap w-full items-center justify-center rounded-full border-[1.5px] border-transparent bg-ink px-5 text-small font-medium text-on-ink transition-colors duration-120 ease-soft hover:bg-ink-hover active:bg-ink-pressed md:border-line-strong md:bg-transparent md:text-ink md:hover:border-muted md:hover:bg-fill md:active:border-ink md:active:bg-fill-hover"
+          className="inline-flex min-h-tap w-full items-center justify-center gap-2 rounded-full border-[1.5px] border-transparent bg-ink px-5 text-small font-medium text-on-ink transition-colors duration-120 ease-soft hover:bg-ink-hover active:bg-ink-pressed md:border-line-strong md:bg-transparent md:text-ink md:hover:border-muted md:hover:bg-fill md:active:border-ink md:active:bg-fill-hover"
         >
-          + New table
+          <PlusIcon size={16} />
+          New table
         </Link>
       </div>
     </aside>

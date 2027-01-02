@@ -10,3 +10,6 @@ export const DISCUSSION_FOLD_MIN_MESSAGES = 4
 export const STORAGE_KEY = 'roundtable.snapshot.v1'
 
 export const SIDEBAR_BREAKPOINT_PX = 768
+
+/** Sam answers unmatched fact questions in this preview. */
+export const SAM_BOT_ID = 'sam'
