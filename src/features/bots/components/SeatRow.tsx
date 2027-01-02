@@ -20,7 +20,8 @@ export function SeatRow({
   onSelect,
 }: SeatRowProps) {
   return (
-    <div className="flex justify-center gap-5 overflow-x-auto border-b border-line px-2 pt-4 pb-3">
+    <div className="overflow-x-auto border-b border-line px-2 pt-4 pb-3">
+      <div className="mx-auto flex w-max min-w-full justify-center gap-5">
       {bots.map((bot) => {
         const speaking = speakingBotId === bot.id
         const selected = selectedBotId === bot.id
@@ -75,6 +76,7 @@ export function SeatRow({
           <span>Joining</span>
         </div>
       ))}
+      </div>
     </div>
   )
 }

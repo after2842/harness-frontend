@@ -1,5 +1,8 @@
 import type { Bot, Table, TableListItem } from '@/services/types'
+import { tablesWhereBotSits } from '@/lib/tablesWhereBotSits'
 import { TABLE_TITLE_MAX_LENGTH, TABLE_TITLE_MIN_LENGTH } from './constants'
+
+export { tablesWhereBotSits }
 
 export function toTableListItem(table: Table): TableListItem {
   const waitingDecisionQuestion =
@@ -87,13 +90,6 @@ export function botsForIds(botIds: string[], bots: Bot[]): Bot[] {
 
 export function botsForTable(table: Table, bots: Bot[]): Bot[] {
   return botsForIds(table.botIds, bots)
-}
-
-export function tablesWhereBotSits(
-  tables: Array<Pick<Table, 'botIds' | 'title'>>,
-  botId: string,
-): Array<Pick<Table, 'botIds' | 'title'>> {
-  return tables.filter((table) => table.botIds.includes(botId))
 }
 
 export function matchesSearch(value: string, query: string): boolean {

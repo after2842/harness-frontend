@@ -11,7 +11,7 @@ test('adds, replaces, and removes a bot from a table', async ({ page }) => {
   )
   await page.goto('/tables/table_newsletter')
   await expect(page.getByRole('heading', { name: 'Newsletter' })).toBeVisible()
-  await page.getByRole('button', { name: '+ Add a bot' }).click()
+  await page.getByRole('button', { name: 'Add a bot' }).click()
   await page.getByRole('button', { name: /Sam/ }).click()
   await expect(page.getByRole('button', { name: 'Sam' })).toBeVisible()
 

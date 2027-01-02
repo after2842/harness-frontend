@@ -96,9 +96,12 @@ export function TableMissingScreen({
           Open {firstTable.title}
         </ButtonLink>
       ) : (
-        <ButtonLink to="/tables/new" variant="primary" className="mt-7">
-          New table
-        </ButtonLink>
+        <div className="mt-7 flex flex-col items-center gap-2">
+          <ButtonLink to="/tables/new" variant="primary">
+            New table
+          </ButtonLink>
+          <ButtonLink to="/tables">Back to tables</ButtonLink>
+        </div>
       )}
     </main>
   )

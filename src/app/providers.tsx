@@ -7,7 +7,7 @@ import { useRoundtableStore } from './useRoundtableStore'
 
 const defaultService = createMockRoundtableService({
   storage: typeof localStorage === 'undefined' ? undefined : createLocalStorage(),
-  autoAdvance: false,
+  pacing: 'timed',
 })
 
 type AppProvidersProps = {

@@ -56,10 +56,14 @@ export const BotForm = forwardRef<BotFormHandle, BotFormProps>(function BotForm(
   useImperativeHandle(ref, () => ({
     submit: async () => {
       let saved = false
-      await form.handleSubmit(async (next) => {
-        await onSubmit(next)
-        saved = true
-      })()
+      try {
+        await form.handleSubmit(async (next) => {
+          await onSubmit(next)
+          saved = true
+        })()
+      } catch {
+        return false
+      }
       return saved
     },
     isDirty: () => dirty,

@@ -9,7 +9,7 @@ export function NewTablePage() {
   const actionError = useRoundtableStore((state) => state.actionError)
 
   return (
-    <main className="flex min-h-dvh flex-col bg-bg">
+    <main className="flex min-h-full flex-col bg-bg">
       <header className="px-4 py-3">
         <Link
           to="/tables"

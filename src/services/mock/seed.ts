@@ -102,6 +102,9 @@ const LAUNCH_DECISION: Decision = {
       detail: '$400 · ready Friday',
       reason: 'Starts collecting signups this week.',
       backerBotIds: ['theo', 'iris'],
+      followUp: 'I’ll have a first draft ready by Tuesday.',
+      factUpdates: { 'Launch page': 'One-page waitlist' },
+      chosenShortLine: 'Mar 12 · $2,000 · One-page waitlist',
     },
     {
       id: 'opt_full_site',
@@ -109,6 +112,9 @@ const LAUNCH_DECISION: Decision = {
       detail: '$1,600 · 3 weeks',
       reason: 'Press will want more than one page to look at.',
       backerBotIds: ['maya'],
+      followUp: 'I’ll block out the next three weeks around it.',
+      factUpdates: { 'Launch page': 'Full product site' },
+      chosenShortLine: 'Mar 12 · $2,000 · Full product site',
     },
   ],
 }

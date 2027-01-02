@@ -6,7 +6,6 @@ import {
   startUndoWindow,
   undoDecisionChoice,
 } from '@/features/decisions/model/decision'
-import { neutralReply } from '@/services/mock/replies'
 import type {
   BotId,
   ConversationState,
@@ -28,6 +27,7 @@ export function createEmptyConversation(seatedBotIds: BotId[]): ConversationStat
     decision: null,
     pendingTurns: [],
     pausedTurns: [],
+    stoppedDiscussionId: null,
   }
 }
 
@@ -55,10 +55,6 @@ export function seatedReplyBot(
   return state.seatedBotIds[0] ?? null
 }
 
-export function replyTextForTurn(index: number): string {
-  return neutralReply(index)
-}
-
 function appendMessage(state: ConversationState, message: Message): ConversationState {
   return {
     ...state,
@@ -76,6 +72,7 @@ function freezeLiveDiscussion(state: ConversationState): ConversationState {
 
   return {
     ...state,
+    stoppedDiscussionId: live.id,
     discussions: {
       ...state.discussions,
       [live.id]: { ...live, status: 'complete' },
@@ -131,6 +128,7 @@ export function applyTurn(
     return {
       ...state,
       phase: 'discussing',
+      stoppedDiscussionId: null,
       discussions: { ...state.discussions, [discussion.id]: discussion },
       timeline: [
         ...state.timeline,
@@ -230,7 +228,7 @@ export function interject(
   state: ConversationState,
   text: string,
   nowIso: string,
-  replyIndex = 0,
+  replyText = 'Noted. I’ll keep that in mind as we go.',
 ): ConversationState {
   const trimmed = text.trim()
   if (!trimmed) {
@@ -260,7 +258,7 @@ export function interject(
   const withReply = replyBotId
     ? applyTurn(
         withUser,
-        { kind: 'reply', botId: replyBotId, text: replyTextForTurn(replyIndex) },
+        { kind: 'reply', botId: replyBotId, text: replyText },
         nowIso,
       )
     : appendMessage(withUser, {
@@ -315,18 +313,6 @@ export function stopConversation(state: ConversationState): ConversationState {
     phase: 'stopped',
     pausedTurns: frozen.pendingTurns,
     pendingTurns: [],
-    timeline: [
-      ...frozen.timeline,
-      {
-        kind: 'message',
-        message: {
-          id: createId('msg'),
-          kind: 'system',
-          text: 'You stopped the bots',
-          createdAt: new Date().toISOString(),
-        },
-      },
-    ],
   }
 }
 
@@ -335,19 +321,29 @@ export function resumeConversation(state: ConversationState): ConversationState 
     return state
   }
 
+  const stoppedId = state.stoppedDiscussionId
+  const moreLines =
+    Boolean(stoppedId) &&
+    state.pausedTurns.some(
+      (turn) =>
+        (turn.kind === 'discussionLine' || turn.kind === 'endDiscussion') &&
+        turn.discussionId === stoppedId,
+    )
+  const discussions =
+    stoppedId && moreLines && state.discussions[stoppedId]
+      ? {
+          ...state.discussions,
+          [stoppedId]: { ...state.discussions[stoppedId], status: 'live' as const },
+        }
+      : state.discussions
+
   return {
     ...state,
     phase: state.pausedTurns.length > 0 ? 'discussing' : 'idle',
     pendingTurns: state.pausedTurns,
     pausedTurns: [],
-    timeline: state.timeline.filter(
-      (entry) =>
-        !(
-          entry.kind === 'message' &&
-          entry.message.kind === 'system' &&
-          entry.message.text === 'You stopped the bots'
-        ),
-    ),
+    stoppedDiscussionId: null,
+    discussions,
   }
 }
 
@@ -464,4 +460,8 @@ export function visibleReplyAfterInterjection(
   }
   const next = timeline[userIndex + 1]
   return next?.kind === 'message' && next.message.kind === 'bot'
+}
+
+export function isAwaitingScenario(state: ConversationState): boolean {
+  return state.suggestions !== undefined
 }

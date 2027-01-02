@@ -1,4 +1,5 @@
 import { createId } from '@/lib/ids'
+import { SAM_BOT_ID } from '@/lib/constants'
 import type {
   BotId,
   Decision,
@@ -9,12 +10,17 @@ import type {
 
 export type ScenarioId = 'launch' | 'newsletter' | 'hiring' | 'general'
 
+export { SAM_BOT_ID }
+
 type ScenarioOption = {
   title: string
   detail: string
   reason: string
   backerBotIds: BotId[]
   followUp: string
+  plan?: DecisionPlan
+  factUpdates?: Record<string, string>
+  chosenShortLine?: string
 }
 
 export type Scenario = {
@@ -132,6 +138,8 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
         reason: 'Starts collecting signups this week.',
         backerBotIds: ['theo', 'iris'],
         followUp: 'I’ll have a first draft ready by Tuesday.',
+        factUpdates: { 'Launch page': 'One-page waitlist' },
+        chosenShortLine: 'Mar 12 · $2,000 · One-page waitlist',
       },
       {
         title: 'Full product site',
@@ -139,6 +147,8 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
         reason: 'Press will want more than one page to look at.',
         backerBotIds: ['maya'],
         followUp: 'I’ll block out the next three weeks around it.',
+        factUpdates: { 'Launch page': 'Full product site' },
+        chosenShortLine: 'Mar 12 · $2,000 · Full product site',
       },
     ],
     summary: {
@@ -176,6 +186,19 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
         reason: 'Reaches people who already read newsletters.',
         backerBotIds: ['maya', 'sam'],
         followUp: 'I’ll draft a short pitch for three newsletters.',
+        factUpdates: { Channel: 'Newsletter swaps' },
+        chosenShortLine: '1,000 readers · 1 month · Newsletter swaps',
+        plan: {
+          choiceLabel: 'Newsletter swaps',
+          steps: [
+            { when: 'Week 1', text: 'List ten newsletters your size' },
+            { when: 'Week 2', text: 'Pitch a swap to three of them' },
+            { when: 'Weeks 3-4', text: 'Run the swaps and count new readers' },
+          ],
+          leftOut: 'paid referral rewards',
+          dissentBotId: 'wren',
+          dissentText: 'Swaps stop bringing readers as soon as you stop pitching.',
+        },
       },
       {
         title: 'Referral reward',
@@ -183,6 +206,19 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
         reason: 'A referral reward keeps working every week.',
         backerBotIds: ['wren'],
         followUp: 'I’ll write the invite your readers will share.',
+        factUpdates: { Channel: 'Referral reward' },
+        chosenShortLine: '1,000 readers · 1 month · Referral reward',
+        plan: {
+          choiceLabel: 'Referral reward',
+          steps: [
+            { when: 'Week 1', text: 'Pick one reward and write the invite' },
+            { when: 'Weeks 2-3', text: 'Put the invite at the end of each issue' },
+            { when: 'Week 4', text: 'Count readers who came through a share' },
+          ],
+          leftOut: 'swaps with other newsletters',
+          dissentBotId: 'sam',
+          dissentText: 'You could reach the same readers without spending $100.',
+        },
       },
     ],
     summary: {
@@ -220,6 +256,19 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
         reason: 'Tests the role before you commit.',
         backerBotIds: ['leo', 'otis'],
         followUp: 'I’ll outline the first project for them.',
+        factUpdates: { Hours: '15 hrs/week', 'Hire type': 'Part-time contractor' },
+        chosenShortLine: 'Next month · 15 hrs/week · Part-time contractor',
+        plan: {
+          choiceLabel: 'Part-time contractor',
+          steps: [
+            { when: 'Week 1', text: 'Write down one project with a clear finish' },
+            { when: 'Weeks 2-3', text: 'Talk to three contractors and pick one' },
+            { when: 'Months 1-2', text: 'Run the trial, then decide' },
+          ],
+          leftOut: 'a full-time hire',
+          dissentBotId: 'maya',
+          dissentText: 'What they learn may leave with them after two months.',
+        },
       },
       {
         title: 'Full-time hire',
@@ -227,6 +276,19 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
         reason: 'Builds knowledge that stays.',
         backerBotIds: ['maya'],
         followUp: 'I’ll draft the job description.',
+        factUpdates: { Hours: '40 hrs/week', 'Hire type': 'Full-time hire' },
+        chosenShortLine: 'Next month · 40 hrs/week · Full-time hire',
+        plan: {
+          choiceLabel: 'Full-time hire',
+          steps: [
+            { when: 'Week 1', text: 'Write the job description and set a budget' },
+            { when: 'Weeks 2-4', text: 'Interview candidates with one real task' },
+            { when: 'Month 2', text: 'Make an offer and plan their first month' },
+          ],
+          leftOut: 'a contractor trial',
+          dissentBotId: 'otis',
+          dissentText: 'That salary is due every month, even in a slow one.',
+        },
       },
     ],
     summary: {
@@ -264,6 +326,8 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
         reason: 'You learn from a real result today.',
         backerBotIds: ['maya', 'theo'],
         followUp: 'I’ll break that into three steps for today.',
+        factUpdates: { Approach: 'Try a small version' },
+        chosenShortLine: 'Check-in Friday · Try a small version',
       },
       {
         title: 'Research first',
@@ -271,6 +335,8 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
         reason: 'A little research first avoids wasted effort.',
         backerBotIds: ['sam'],
         followUp: 'I’ll put together a short comparison.',
+        factUpdates: { Approach: 'Research first' },
+        chosenShortLine: 'Check-in Friday · Research first',
       },
     ],
     summary: {
@@ -343,63 +409,17 @@ export function isFactQuestion(prompt: string): boolean {
   return !tokenize(prompt).some((token) => FACT_BLOCKED_WORDS.has(token))
 }
 
-const DECISION_PLANS: Record<string, DecisionPlan> = {
-  'Newsletter swaps': {
-    choiceLabel: 'Newsletter swaps',
-    steps: [
-      { when: 'Week 1', text: 'List ten newsletters your size' },
-      { when: 'Week 2', text: 'Pitch a swap to three of them' },
-      { when: 'Weeks 3-4', text: 'Run the swaps and count new readers' },
-    ],
-    leftOut: 'paid referral rewards',
-    dissentBotId: 'wren',
-    dissentText: 'Swaps stop bringing readers as soon as you stop pitching.',
-  },
-  'Referral reward': {
-    choiceLabel: 'Referral reward',
-    steps: [
-      { when: 'Week 1', text: 'Pick one reward and write the invite' },
-      { when: 'Weeks 2-3', text: 'Put the invite at the end of each issue' },
-      { when: 'Week 4', text: 'Count readers who came through a share' },
-    ],
-    leftOut: 'swaps with other newsletters',
-    dissentBotId: 'sam',
-    dissentText: 'You could reach the same readers without spending $100.',
-  },
-  'Part-time contractor': {
-    choiceLabel: 'Part-time contractor',
-    steps: [
-      { when: 'Week 1', text: 'Write down one project with a clear finish' },
-      { when: 'Weeks 2-3', text: 'Talk to three contractors and pick one' },
-      { when: 'Months 1-2', text: 'Run the trial, then decide' },
-    ],
-    leftOut: 'a full-time hire',
-    dissentBotId: 'maya',
-    dissentText: 'What they learn may leave with them after two months.',
-  },
-  'Full-time hire': {
-    choiceLabel: 'Full-time hire',
-    steps: [
-      { when: 'Week 1', text: 'Write the job description and set a budget' },
-      { when: 'Weeks 2-4', text: 'Interview candidates with one real task' },
-      { when: 'Month 2', text: 'Make an offer and plan their first month' },
-    ],
-    leftOut: 'a contractor trial',
-    dissentBotId: 'otis',
-    dissentText: 'That salary is due every month, even in a slow one.',
-  },
-}
-
-export function planForChoice(optionTitle: string): DecisionPlan | null {
-  const plan = DECISION_PLANS[optionTitle]
-  return plan ? structuredClone(plan) : null
-}
-
-export function openingTurnsForScenario(scenario: Scenario): PendingTurn[] {
-  const joinTurns = scenario.botIds.map((botId) => ({
-    kind: 'join' as const,
-    botId,
-  }))
+export function openingTurnsForScenario(
+  scenario: Scenario,
+  seatedBotIds: BotId[] = [],
+): PendingTurn[] {
+  const seated = new Set(seatedBotIds)
+  const joinTurns = scenario.botIds
+    .filter((botId) => !seated.has(botId))
+    .map((botId) => ({
+      kind: 'join' as const,
+      botId,
+    }))
   const opening: PendingTurn = {
     kind: 'botMessage',
     botId: scenario.openingBotId,
@@ -427,6 +447,10 @@ export function openingTurnsForScenario(scenario: Scenario): PendingTurn[] {
       detail: option.detail,
       reason: option.reason,
       backerBotIds: option.backerBotIds,
+      followUp: option.followUp,
+      plan: option.plan ? structuredClone(option.plan) : undefined,
+      factUpdates: option.factUpdates,
+      chosenShortLine: option.chosenShortLine,
     })),
   }
   return [
@@ -446,6 +470,30 @@ export function openingTurnsForScenario(scenario: Scenario): PendingTurn[] {
     },
     { kind: 'openDecision', decision },
   ]
+}
+
+export function metadataForOptionTitle(optionTitle: string): {
+  followUp: string
+  plan?: DecisionPlan
+  factUpdates?: Record<string, string>
+  chosenShortLine?: string
+} | null {
+  for (const scenario of Object.values(SCENARIOS)) {
+    const option = scenario.options.find((item) => item.title === optionTitle)
+    if (option) {
+      return {
+        followUp: option.followUp,
+        plan: option.plan ? structuredClone(option.plan) : undefined,
+        factUpdates: option.factUpdates,
+        chosenShortLine: option.chosenShortLine,
+      }
+    }
+  }
+  return null
+}
+
+export function planForChoice(optionTitle: string): DecisionPlan | null {
+  return metadataForOptionTitle(optionTitle)?.plan ?? null
 }
 
 export const CUSTOM_FOLLOW_UP = 'Got it. I’ll turn that into a first step.'

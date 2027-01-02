@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import type { BotShape, RoundtableSnapshot } from '@/services/types'
+import type { BotShape, Decision, PendingTurn, RoundtableSnapshot } from '@/services/types'
+import { metadataForOptionTitle } from './scenarios'
 
 const personalitySchema = z.enum(['Warm', 'Direct', 'Calm', 'Playful'])
 const SHAPE_ALIASES: Record<string, BotShape> = {
@@ -85,6 +86,18 @@ const decisionSchema = z.object({
       detail: z.string(),
       reason: z.string(),
       backerBotIds: z.array(z.string()),
+      followUp: z.string().optional(),
+      plan: z
+        .object({
+          choiceLabel: z.string(),
+          steps: z.array(z.object({ when: z.string(), text: z.string() })),
+          leftOut: z.string(),
+          dissentBotId: z.string(),
+          dissentText: z.string(),
+        })
+        .optional(),
+      factUpdates: z.record(z.string(), z.string()).optional(),
+      chosenShortLine: z.string().optional(),
     }),
   ),
   status: z.enum(['open', 'pending', 'resolved']),
@@ -95,6 +108,16 @@ const decisionSchema = z.object({
     ])
     .optional(),
   undoExpiresAt: z.number().optional(),
+  plan: z
+    .object({
+      choiceLabel: z.string(),
+      steps: z.array(z.object({ when: z.string(), text: z.string() })),
+      leftOut: z.string(),
+      dissentBotId: z.string(),
+      dissentText: z.string(),
+    })
+    .nullable()
+    .optional(),
 })
 
 const pendingTurnSchema = z.discriminatedUnion('kind', [
@@ -139,6 +162,8 @@ const conversationSchema = z.object({
   decision: decisionSchema.nullable(),
   pendingTurns: z.array(pendingTurnSchema),
   pausedTurns: z.array(pendingTurnSchema),
+  suggestions: z.array(z.string()).optional(),
+  stoppedDiscussionId: z.string().nullable().optional(),
   plan: z
     .object({
       choiceLabel: z.string(),
@@ -170,9 +195,94 @@ const tableSchema = z.object({
 export const snapshotSchema = z.object({
   bots: z.array(botSchema),
   tables: z.array(tableSchema),
-}) satisfies z.ZodType<RoundtableSnapshot>
+})
+
+function migrateOption(
+  option: Decision['options'][number],
+): Decision['options'][number] {
+  const metadata = metadataForOptionTitle(option.title)
+  if (!metadata) {
+    return option
+  }
+  return {
+    ...option,
+    followUp: option.followUp ?? metadata.followUp,
+    ...(option.plan || metadata.plan
+      ? { plan: option.plan ?? metadata.plan }
+      : {}),
+    ...(option.factUpdates || metadata.factUpdates
+      ? { factUpdates: option.factUpdates ?? metadata.factUpdates }
+      : {}),
+    ...(option.chosenShortLine || metadata.chosenShortLine
+      ? { chosenShortLine: option.chosenShortLine ?? metadata.chosenShortLine }
+      : {}),
+  }
+}
+
+function migrateDecision(decision: Decision): Decision {
+  return {
+    ...decision,
+    options: decision.options.map(migrateOption),
+  }
+}
+
+function migrateTurn(turn: PendingTurn): PendingTurn {
+  if (turn.kind !== 'openDecision') {
+    return turn
+  }
+  return { ...turn, decision: migrateDecision(turn.decision) }
+}
+
+function migrateTable(
+  table: z.infer<typeof tableSchema>,
+): RoundtableSnapshot['tables'][number] {
+  const { awaitingScenario, ...rest } = table
+  let conversation = rest.conversation
+  if (awaitingScenario && conversation.suggestions === undefined) {
+    conversation = {
+      ...conversation,
+      suggestions: conversation.botsArrived
+        ? ['Grow my newsletter', 'Make my first hire']
+        : [],
+    }
+  }
+  conversation = {
+    ...conversation,
+    decision: conversation.decision
+      ? migrateDecision(conversation.decision)
+      : null,
+    pendingTurns: conversation.pendingTurns.map(migrateTurn),
+    pausedTurns: conversation.pausedTurns.map(migrateTurn),
+  }
+  if (
+    conversation.plan &&
+    conversation.decision &&
+    conversation.decision.plan == null
+  ) {
+    conversation = {
+      ...conversation,
+      decision: { ...conversation.decision, plan: conversation.plan },
+    }
+  }
+  return { ...rest, conversation }
+}
+
+export function migrateSnapshot(
+  snapshot: RoundtableSnapshot,
+): RoundtableSnapshot {
+  return {
+    bots: snapshot.bots,
+    tables: snapshot.tables.map((table) => migrateTable(table)),
+  }
+}
 
 export function parseSnapshot(value: unknown): RoundtableSnapshot | null {
   const result = snapshotSchema.safeParse(value)
-  return result.success ? result.data : null
+  if (!result.success) {
+    return null
+  }
+  return migrateSnapshot({
+    bots: result.data.bots,
+    tables: result.data.tables,
+  })
 }
