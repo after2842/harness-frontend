@@ -23,6 +23,16 @@ function conversationContentKey(conversation: ConversationState): string {
   return `${conversation.timeline.length}:${discussionLines}`
 }
 
+function latestUserMessageId(timeline: TimelineEntry[]): string | null {
+  for (let index = timeline.length - 1; index >= 0; index -= 1) {
+    const entry = timeline[index]
+    if (entry?.kind === 'message' && entry.message.kind === 'user') {
+      return entry.message.id
+    }
+  }
+  return null
+}
+
 const YOUR_CALL_SCROLL_MARGIN = 12
 
 function scrollYourCallUnderSeatRow(scroller: HTMLElement): boolean {
@@ -76,19 +86,33 @@ export function MessageList({
   )
   const previousDecisionStatus = useRef(conversation.decision?.status ?? null)
   const openedWithDecision = useRef(conversation.decision?.status === 'open')
+  const seenUserMessageId = useRef(latestUserMessageId(conversation.timeline))
+  const revealSentMessage = useRef(false)
 
   useEffect(() => {
     const node = scroller.current
     if (!node) {
       return
     }
+    const userMessageId = latestUserMessageId(conversation.timeline)
+    if (userMessageId && userMessageId !== seenUserMessageId.current) {
+      seenUserMessageId.current = userMessageId
+      revealSentMessage.current = true
+      setFollowLatest(true)
+      setHasUnseen(false)
+    }
     const status = conversation.decision?.status ?? null
     const previousStatus = previousDecisionStatus.current
     previousDecisionStatus.current = status
+    const openedOnDecision = openedWithDecision.current
+    openedWithDecision.current = false
+    if (revealSentMessage.current) {
+      node.scrollTop = node.scrollHeight
+      return
+    }
     const shouldShowYourCall =
       status === 'open' &&
-      (openedWithDecision.current || (previousStatus !== 'open' && followLatest))
-    openedWithDecision.current = false
+      (openedOnDecision || (previousStatus !== 'open' && followLatest))
     if (shouldShowYourCall && scrollYourCallUnderSeatRow(node)) {
       return
     }
@@ -96,6 +120,7 @@ export function MessageList({
       node.scrollTop = node.scrollHeight
     }
   }, [
+    conversation.timeline,
     conversation.timeline.length,
     conversation.discussions,
     conversation.decision?.status,
@@ -173,6 +198,9 @@ export function MessageList({
         const distance = node.scrollHeight - node.scrollTop - node.clientHeight
         const following = distance < 48
         setFollowLatest(following)
+        if (!following) {
+          revealSentMessage.current = false
+        }
         if (following) {
           setHasUnseen(false)
         }

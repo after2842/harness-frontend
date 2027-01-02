@@ -94,17 +94,17 @@ export function TablePage() {
 
   return (
     <div className="flex h-dvh min-h-0 overflow-hidden">
-      <main className="mx-auto flex h-full min-h-0 w-full min-w-0 max-w-3xl flex-1 flex-col px-4 py-4 md:px-5 md:py-6">
-        <div className="grid grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-1 md:flex md:items-start md:justify-between md:gap-2">
+      <main className="mx-auto flex h-full min-h-0 w-full min-w-0 max-w-3xl flex-1 flex-col px-4 py-4 pane:px-5 pane:py-6">
+        <div className="grid grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-1 pane:flex pane:items-start pane:justify-between pane:gap-2">
           <Link
             to="/tables"
             aria-label="Back to tables"
-            className="inline-flex min-h-tap min-w-tap shrink-0 items-center justify-center justify-self-start md:hidden"
+            className="inline-flex min-h-tap min-w-tap shrink-0 items-center justify-center justify-self-start pane:hidden"
           >
             <BackIcon />
           </Link>
           <div className="min-w-0">
-            <h1 className="truncate text-center font-display text-[17px] font-medium leading-tight md:text-left md:text-title">
+            <h1 className="truncate text-center font-display text-[17px] font-medium leading-tight pane:text-left pane:text-title">
               {table.title}
             </h1>
           </div>
@@ -113,7 +113,7 @@ export function TablePage() {
               aria-label="Add a bot"
               aria-disabled={atLimit}
               aria-describedby={atLimit ? limitReasonId : undefined}
-              className="shrink-0 px-1 md:px-5"
+              className="shrink-0 px-1 pane:px-5"
               onClick={() => {
                 if (!atLimit) {
                   requestPanel({ kind: 'add' })
@@ -121,20 +121,20 @@ export function TablePage() {
               }}
             >
               <PlusIcon size={16} />
-              <span className="md:hidden">Add</span>
-              <span className="hidden md:inline">Add a bot</span>
+              <span className="pane:hidden">Add</span>
+              <span className="hidden pane:inline">Add a bot</span>
             </Button>
             <TableMenu tableId={table.id} title={table.title} />
           </div>
         </div>
         {joining ? (
-          <p className="mt-1 text-center text-small text-muted md:text-left">
+          <p className="mt-1 text-center text-small text-muted pane:text-left">
             Bots are joining
           </p>
         ) : awaitingScenario ? null : (
           <button
             type="button"
-            className="mt-1 flex min-h-tap w-full items-center justify-center gap-1 text-small text-muted md:justify-start"
+            className="mt-1 flex min-h-tap w-full items-center justify-center gap-1 text-small text-muted pane:justify-start"
             onClick={() => setSummaryOpen((open) => !open)}
             aria-expanded={summaryOpen}
           >

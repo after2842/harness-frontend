@@ -50,11 +50,11 @@ export function TableErrorScreen({ onRetry }: { onRetry: () => void }) {
       <p className="mt-2 max-w-md text-[18px] leading-[26px] text-muted">
         Something went wrong on our side. Your conversation is safe.
       </p>
-      <div className="mt-7 flex w-full max-w-sm flex-col gap-2 md:w-auto md:flex-row">
-        <ButtonLink to="/tables" className="md:order-1 order-2 w-full md:w-auto">
+      <div className="mt-7 flex w-full max-w-sm flex-col gap-2 pane:w-auto pane:flex-row">
+        <ButtonLink to="/tables" className="pane:order-1 order-2 w-full pane:w-auto">
           Back to tables
         </ButtonLink>
-        <Button variant="primary" className="md:order-2 order-1 w-full md:w-auto" onClick={onRetry}>
+        <Button variant="primary" className="pane:order-2 order-1 w-full pane:w-auto" onClick={onRetry}>
           <RefreshIcon size={18} />
           Try again
         </Button>
@@ -72,7 +72,7 @@ export function TableMissingScreen({
     <main className="flex min-h-dvh flex-col items-center justify-center px-6 pb-16 text-center">
       <Link
         to="/tables"
-        className="mb-8 inline-flex min-h-tap items-center self-start text-small font-medium md:hidden"
+        className="mb-8 inline-flex min-h-tap items-center self-start text-small font-medium pane:hidden"
       >
         Back to tables
       </Link>

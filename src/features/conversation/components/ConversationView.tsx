@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Button, PlayIcon } from '@/components/ui'
 import { UndoToast } from '@/features/decisions'
 import { canStopConversation } from '../model/conversation'
@@ -42,6 +42,7 @@ export function ConversationView({
   const [draft, setDraft] = useState(() => readComposerDraft(table.id))
   const [customOpen, setCustomOpen] = useState(false)
   const [customText, setCustomText] = useState('')
+  const mountId = useId()
 
   const asked = conversation.askOnlyBotId
     ? botById.get(conversation.askOnlyBotId)
@@ -56,7 +57,11 @@ export function ConversationView({
       : 'Message the table'
 
   return (
-    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+    <div
+      className="flex min-h-0 w-full min-w-0 flex-1 flex-col"
+      data-conversation=""
+      data-mount-id={mountId}
+    >
       <MessageList
         table={table}
         bots={bots}
