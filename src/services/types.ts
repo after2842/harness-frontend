@@ -94,6 +94,8 @@ export type BotMessage = {
   text: string
   parts: MessagePart[]
   createdAt: string
+  stopped?: boolean
+  workDurationMs?: number
 }
 
 export type SystemMessage = {

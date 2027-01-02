@@ -85,6 +85,8 @@ const messageSchema = z.discriminatedUnion('kind', [
         ]),
       )
       .optional(),
+    stopped: z.boolean().optional(),
+    workDurationMs: z.number().optional(),
   }),
   z.object({
     id: z.string(),

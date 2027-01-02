@@ -13,9 +13,18 @@ import type {
   DecisionChoice,
   Discussion,
   Message,
+  MessagePart,
   PendingTurn,
   TimelineEntry,
 } from '@/services/types'
+
+export type BotTurnCommit = {
+  id: string
+  parts: MessagePart[]
+  text: string
+  stopped?: boolean
+  workDurationMs?: number
+}
 
 export function createEmptyConversation(seatedBotIds: BotId[]): ConversationState {
   return {
@@ -103,6 +112,7 @@ export function applyTurn(
   state: ConversationState,
   turn: PendingTurn,
   nowIso: string,
+  commit?: BotTurnCommit,
 ): ConversationState {
   if (turn.kind === 'join') {
     if (state.seatedBotIds.includes(turn.botId)) {
@@ -118,11 +128,14 @@ export function applyTurn(
     return appendMessage(
       state,
       withBotMessageParts({
-        id: createId('msg'),
+        id: commit?.id ?? createId('msg'),
         kind: 'bot',
         botId: turn.botId,
-        text: turn.text,
+        text: commit?.text ?? turn.text,
         createdAt: nowIso,
+        parts: commit?.parts,
+        stopped: commit?.stopped,
+        workDurationMs: commit?.workDurationMs,
       }),
     )
   }
@@ -191,6 +204,7 @@ export function applyTurn(
 export function advanceConversation(
   state: ConversationState,
   nowIso: string,
+  commit?: BotTurnCommit,
 ): ConversationState {
   if (state.phase === 'stopped' || state.pendingTurns.length === 0) {
     return state
@@ -201,7 +215,7 @@ export function advanceConversation(
     return state
   }
 
-  let next = applyTurn({ ...state, pendingTurns: rest }, nextTurn, nowIso)
+  let next = applyTurn({ ...state, pendingTurns: rest }, nextTurn, nowIso, commit)
 
   if (nextTurn.kind === 'join' && rest.every((turn) => turn.kind !== 'join')) {
     next = markBotsArrived(next)
@@ -317,6 +331,36 @@ export function stopConversation(state: ConversationState): ConversationState {
     phase: 'stopped',
     pausedTurns: frozen.pendingTurns,
     pendingTurns: [],
+  }
+}
+
+export function appendStoppedBotTurn(
+  state: ConversationState,
+  botId: BotId,
+  commit: BotTurnCommit,
+  nowIso: string,
+): ConversationState {
+  const withMessage = appendMessage(
+    state,
+    withBotMessageParts({
+      id: commit.id,
+      kind: 'bot',
+      botId,
+      text: commit.text,
+      createdAt: nowIso,
+      parts: commit.parts,
+      stopped: true,
+      workDurationMs: commit.workDurationMs,
+    }),
+  )
+  const [firstPaused, ...restPaused] = withMessage.pausedTurns
+  const dropPaused =
+    firstPaused &&
+    (firstPaused.kind === 'botMessage' || firstPaused.kind === 'reply') &&
+    firstPaused.botId === botId
+  return {
+    ...withMessage,
+    pausedTurns: dropPaused ? restPaused : withMessage.pausedTurns,
   }
 }
 

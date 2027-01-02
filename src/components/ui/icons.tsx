@@ -143,3 +143,12 @@ export function CheckIcon(props: IconProps) {
     </Svg>
   )
 }
+
+export function DocIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M7 3.5h7l4 4V20a1 1 0 01-1 1H7a1 1 0 01-1-1V4.5a1 1 0 011-1z" />
+      <path d="M14 3.5V8h4.5" />
+    </Svg>
+  )
+}
