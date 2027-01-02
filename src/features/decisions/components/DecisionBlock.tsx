@@ -162,7 +162,7 @@ export function DecisionBlock({
                     type="submit"
                     variant="primary"
                     disabled={!customText.trim()}
-                    aria-label="Confirm custom answer"
+                    aria-label="Choose custom answer"
                   >
                     Choose
                   </Button>

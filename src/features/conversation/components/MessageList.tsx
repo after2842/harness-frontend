@@ -3,7 +3,25 @@ import { BotAvatar } from '@/features/bots'
 import { Chip } from '@/components/ui'
 import { DecisionBlock } from '@/features/decisions'
 import { BotLine, DiscussionBlock } from './DiscussionBlock'
-import type { Bot, Table } from '@/services/types'
+import type { Bot, ConversationState, Table, TimelineEntry } from '@/services/types'
+
+function existingBotMessageIds(timeline: TimelineEntry[]): Set<string> {
+  return new Set(
+    timeline.flatMap((entry) =>
+      entry.kind === 'message' && entry.message.kind === 'bot'
+        ? [entry.message.id]
+        : [],
+    ),
+  )
+}
+
+function conversationContentKey(conversation: ConversationState): string {
+  const discussionLines = Object.values(conversation.discussions).reduce(
+    (count, discussion) => count + discussion.lines.length,
+    0,
+  )
+  return `${conversation.timeline.length}:${discussionLines}`
+}
 
 type MessageListProps = {
   table: Table
@@ -36,9 +54,13 @@ export function MessageList({
   const [hasUnseen, setHasUnseen] = useState(false)
   const [announcement, setAnnouncement] = useState('')
   const scroller = useRef<HTMLDivElement>(null)
-  const seenCount = useRef(conversation.timeline.length)
-  const announcedIds = useRef(new Set<string>())
-  const resultFocused = useRef<string | null>(null)
+  const seenContent = useRef(conversationContentKey(conversation))
+  const announcedIds = useRef(existingBotMessageIds(conversation.timeline))
+  const previousDecision = useRef(
+    conversation.decision
+      ? `${conversation.decision.id}-${conversation.decision.status}`
+      : null,
+  )
 
   useEffect(() => {
     const node = scroller.current
@@ -52,12 +74,14 @@ export function MessageList({
     followLatest,
   ])
 
+  const contentKey = conversationContentKey(conversation)
+
   useEffect(() => {
-    if (conversation.timeline.length > seenCount.current && !followLatest) {
+    if (contentKey !== seenContent.current && !followLatest) {
       setHasUnseen(true)
     }
-    seenCount.current = conversation.timeline.length
-  }, [conversation.timeline.length, followLatest])
+    seenContent.current = contentKey
+  }, [contentKey, followLatest])
 
   useEffect(() => {
     const latestBot = [...conversation.timeline]
@@ -79,17 +103,17 @@ export function MessageList({
   useEffect(() => {
     const status = conversation.decision?.status
     const id = conversation.decision?.id
+    const current = id && status ? `${id}-${status}` : null
+    const previous = previousDecision.current
+    previousDecision.current = current
     if (!id || (status !== 'pending' && status !== 'resolved')) {
       return
     }
-    if (resultFocused.current === `${id}-${status}`) {
+    if (previous === current || previous === null) {
       return
     }
     const node = scroller.current?.querySelector<HTMLElement>('[data-decision-result]')
-    if (node) {
-      resultFocused.current = `${id}-${status}`
-      node.focus()
-    }
+    node?.focus()
   }, [conversation.decision?.id, conversation.decision?.status])
 
   const decisionVisible = Boolean(conversation.decision)
