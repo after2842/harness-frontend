@@ -66,7 +66,10 @@ export function DecisionBlock({
 
   return (
     <section className="mb-4">
-      <p className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-small font-bold">
+      <p
+        data-your-call=""
+        className="inline-flex scroll-mt-3 items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-small font-bold"
+      >
         <span className="size-2.5 rounded-full bg-accent" />
         Your call
       </p>
@@ -88,7 +91,7 @@ export function DecisionBlock({
               key={option.id}
               type="button"
               aria-label={`Choose ${option.title}`}
-              className="flex w-full min-w-0 flex-col items-stretch gap-3 rounded-md border border-line-strong bg-surface px-4 py-3.5 text-left hover:border-ink sm:flex-row sm:items-start"
+              className="flex w-full min-w-0 items-start gap-3 rounded-md border border-line-strong bg-surface px-4 py-3.5 text-left hover:border-ink"
               onClick={() => onChoose(option.id)}
             >
               <div className="min-w-0 flex-1">
@@ -115,7 +118,7 @@ export function DecisionBlock({
                   </span>
                 </p>
               </div>
-              <span className="inline-flex min-h-tap shrink-0 items-center justify-center rounded-full border-[1.5px] border-line-strong px-5 text-small font-medium sm:self-center">
+              <span className="inline-flex min-h-tap shrink-0 items-center self-center rounded-full border-[1.5px] border-line-strong px-4 text-small font-medium">
                 Choose
               </span>
             </button>

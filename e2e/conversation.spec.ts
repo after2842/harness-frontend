@@ -38,6 +38,32 @@ test('folds a finished discussion and resolves a decision with undo', async ({
   ).toBeVisible()
 })
 
+test('opens an open decision at 375px with Your call in view', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/tables/table_launch')
+  await expect(page.getByRole('heading', { name: 'Product launch' })).toBeVisible()
+  const yourCall = page.getByRole('main').getByText('Your call')
+  await expect(yourCall).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'Which launch page should we plan for?' }),
+  ).toBeVisible()
+  const yourCallBox = await yourCall.boundingBox()
+  const seatBox = await page.getByRole('button', { name: 'Maya' }).boundingBox()
+  expect(yourCallBox).toBeTruthy()
+  expect(seatBox).toBeTruthy()
+  expect(yourCallBox!.y).toBeGreaterThan(seatBox!.y + seatBox!.height - 4)
+
+  const option = page.getByRole('button', { name: 'Choose One-page waitlist' })
+  await expect(option).toBeVisible()
+  await expect(option.locator('button')).toHaveCount(0)
+  const optionBox = await option.boundingBox()
+  const chooseBox = await option.getByText('Choose', { exact: true }).boundingBox()
+  expect(optionBox).toBeTruthy()
+  expect(chooseBox).toBeTruthy()
+  expect(chooseBox!.x).toBeGreaterThan(optionBox!.x + optionBox!.width / 2)
+  expect(chooseBox!.width).toBeLessThan(optionBox!.width / 2)
+})
+
 test('treats a composer message as chat while a decision is open', async ({
   page,
 }) => {

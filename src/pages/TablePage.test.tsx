@@ -312,9 +312,9 @@ describe('table bot management', () => {
   it('names each decision Choose button', async () => {
     renderTable('/tables/table_launch')
     await screen.findByRole('heading', { name: 'Product launch' })
-    expect(
-      screen.getByRole('button', { name: 'Choose One-page waitlist' }),
-    ).toBeVisible()
+    const waitlist = screen.getByRole('button', { name: 'Choose One-page waitlist' })
+    expect(waitlist).toBeVisible()
+    expect(waitlist.querySelector('button')).toBeNull()
     expect(
       screen.getByRole('button', { name: 'Choose Full product site' }),
     ).toBeVisible()

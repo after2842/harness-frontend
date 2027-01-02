@@ -95,20 +95,20 @@ export function TablePage() {
   return (
     <div className="flex h-dvh min-h-0 overflow-hidden">
       <main className="mx-auto flex h-full min-h-0 w-full min-w-0 max-w-3xl flex-1 flex-col px-4 py-4 md:px-5 md:py-6">
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 md:flex md:items-start md:justify-between">
+        <div className="grid grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 md:flex md:items-start md:justify-between">
           <Link
             to="/tables"
             aria-label="Back to tables"
-            className="inline-flex min-h-tap min-w-tap items-center justify-center md:hidden"
+            className="inline-flex min-h-tap min-w-tap items-center justify-center justify-self-start md:hidden"
           >
             <BackIcon />
           </Link>
           <div className="min-w-0">
-            <h1 className="text-center text-[17px] font-semibold leading-tight md:text-left md:font-display md:text-title md:font-medium">
+            <h1 className="truncate text-center font-display text-[17px] font-medium leading-tight md:text-left md:text-title">
               {table.title}
             </h1>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-self-end gap-2">
             <Button
               aria-label={atLimit ? 'Add a bot' : 'Add a bot'}
               aria-disabled={atLimit}
