@@ -22,7 +22,7 @@ export function IconButton({
       className={cn(
         'inline-grid size-tap place-items-center rounded-full transition-colors duration-120 ease-soft motion-reduce:transition-none',
         tone === 'send'
-          ? 'bg-accent text-ink hover:bg-accent-hover active:bg-accent-pressed'
+          ? 'bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-pressed'
           : tone === 'stop'
             ? 'bg-ink text-on-ink hover:bg-ink-hover active:bg-ink-pressed'
             : 'bg-transparent text-ink hover:bg-fill active:bg-fill-hover aria-expanded:bg-fill',

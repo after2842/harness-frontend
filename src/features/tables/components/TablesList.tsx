@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, NavLink } from 'react-router'
 import { Button, IconButton, PlusIcon, SearchIcon } from '@/components/ui'
+import { ThemeSwitch } from '@/app/ThemeSwitch'
 import { useRoundtableStore } from '@/app/useRoundtableStore'
 import {
   botsForIds,
@@ -147,6 +148,9 @@ export function TablesList({ brand }: TablesListProps) {
           <PlusIcon size={16} />
           New table
         </Link>
+      </div>
+      <div className="px-2 pt-3">
+        <ThemeSwitch />
       </div>
     </aside>
   )

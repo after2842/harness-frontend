@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router'
+import { ThemeSwitch } from '@/app/ThemeSwitch'
 import { Brand } from '@/app/layout/Brand'
 import { useRoundtableStore } from '@/app/useRoundtableStore'
 import { PromptComposer } from '@/features/tables'
@@ -41,8 +42,9 @@ export function FirstRunPage() {
 
   return (
     <main className="flex min-h-dvh flex-col bg-bg">
-      <header className="flex items-center justify-between px-6 py-4">
+      <header className="flex items-center justify-between gap-3 px-6 py-4">
         <Brand />
+        <ThemeSwitch />
       </header>
       <PromptComposer
         heading="What do you need help with?"

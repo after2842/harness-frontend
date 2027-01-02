@@ -59,7 +59,7 @@ export function BotAvatar({
   lookToward = null,
 }: BotAvatarProps) {
   const spec = shapeGeometry(look.shape)
-  const eyeColor = look.outlined ? 'var(--ink)' : 'var(--surface)'
+  const eyeColor = look.outlined ? 'var(--ink)' : 'var(--bg)'
   const small = isSmallAvatar(size)
   const shiftX = lookShift(look, lookToward)
   const eyes = eyesForPersonality(personality, small)
@@ -78,7 +78,7 @@ export function BotAvatar({
       {look.outlined ? (
         <path
           d={spec.path}
-          fill="var(--surface)"
+          fill="var(--bg)"
           stroke="var(--ink)"
           strokeWidth={outlineStrokeForSize(size)}
           strokeLinejoin="round"

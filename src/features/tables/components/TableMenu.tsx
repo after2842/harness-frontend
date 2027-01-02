@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button, Dialog, IconButton, Menu, MoreIcon, TextField } from '@/components/ui'
+import { saveThemePreference } from '@/app/theme'
 import { useRoundtableStore } from '@/app/useRoundtableStore'
 import { TABLE_TITLE_MAX_LENGTH } from '../model/constants'
 import { normalizeTableTitle } from '../model/tables'
@@ -56,6 +57,21 @@ export function TableMenu({ tableId, title }: TableMenuProps) {
           </IconButton>
         }
         items={[
+          {
+            id: 'theme-light',
+            label: 'Theme: Light',
+            onSelect: () => saveThemePreference('light'),
+          },
+          {
+            id: 'theme-dark',
+            label: 'Theme: Dark',
+            onSelect: () => saveThemePreference('dark'),
+          },
+          {
+            id: 'theme-system',
+            label: 'Theme: System',
+            onSelect: () => saveThemePreference('system'),
+          },
           {
             id: 'rename',
             label: 'Rename table',
