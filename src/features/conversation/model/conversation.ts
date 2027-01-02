@@ -260,11 +260,7 @@ export function interject(
 
   const replyBotId = seatedReplyBot(withUser)
   const withReply = replyBotId
-    ? applyTurn(
-        withUser,
-        { kind: 'reply', botId: replyBotId, text: replyText },
-        nowIso,
-      )
+    ? applyTurn(withUser, { kind: 'reply', botId: replyBotId, text: replyText }, nowIso)
     : appendMessage(withUser, {
         id: createId('msg'),
         kind: 'system',
@@ -321,7 +317,7 @@ export function stopConversation(state: ConversationState): ConversationState {
 }
 
 export function resumeConversation(state: ConversationState): ConversationState {
-  if (state.phase !== 'stopped') {
+  if (state.phase !== 'stopped' || state.seatedBotIds.length === 0) {
     return state
   }
 
@@ -361,17 +357,53 @@ export function setAskOnlyBot(
   return { ...state, askOnlyBotId: botId }
 }
 
+function discussionStillOpen(state: ConversationState): boolean {
+  if (state.phase === 'discussing') {
+    return true
+  }
+  if (
+    Object.values(state.discussions).some((discussion) => discussion.status === 'live')
+  ) {
+    return true
+  }
+  return [...state.pendingTurns, ...state.pausedTurns].some(
+    (turn) =>
+      turn.kind === 'startDiscussion' ||
+      turn.kind === 'discussionLine' ||
+      turn.kind === 'endDiscussion' ||
+      turn.kind === 'openDecision',
+  )
+}
+
+function stopWhenNoBotsRemain(state: ConversationState): ConversationState {
+  if (state.seatedBotIds.length > 0 || state.phase === 'stopped') {
+    return state
+  }
+  if (!discussionStillOpen(state)) {
+    return state
+  }
+
+  const frozen = freezeLiveDiscussion(state)
+  return {
+    ...frozen,
+    phase: 'stopped',
+    pausedTurns:
+      frozen.pendingTurns.length > 0 ? frozen.pendingTurns : frozen.pausedTurns,
+    pendingTurns: [],
+  }
+}
+
 export function removeBotFromConversation(
   state: ConversationState,
   botId: BotId,
 ): ConversationState {
-  return {
+  return stopWhenNoBotsRemain({
     ...state,
     seatedBotIds: state.seatedBotIds.filter((id) => id !== botId),
     askOnlyBotId: state.askOnlyBotId === botId ? null : state.askOnlyBotId,
     pendingTurns: state.pendingTurns.filter((turn) => turnBotId(turn) !== botId),
     pausedTurns: state.pausedTurns.filter((turn) => turnBotId(turn) !== botId),
-  }
+  })
 }
 
 function turnBotId(turn: PendingTurn): BotId | null {

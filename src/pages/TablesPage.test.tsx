@@ -29,7 +29,10 @@ describe('tables list management', () => {
     renderTables()
     await screen.findByRole('link', { name: /Newsletter/ })
     await user.click(screen.getByRole('button', { name: 'Search tables' }))
-    await user.type(screen.getByRole('searchbox', { name: 'Search tables' }), 'no-such-table')
+    await user.type(
+      screen.getByRole('searchbox', { name: 'Search tables' }),
+      'no-such-table',
+    )
     expect(await screen.findByText('No tables found')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Clear search' }))
     expect(await screen.findByRole('link', { name: /Newsletter/ })).toBeVisible()
@@ -47,6 +50,33 @@ describe('tables list management', () => {
     await user.keyboard('{Enter}')
     expect(await screen.findByRole('heading', { name: 'Weekly letter' })).toBeVisible()
     expect((await service.getTable('table_newsletter'))?.title).toBe('Weekly letter')
+  })
+
+  it('returns focus to the table menu after Escape or Cancel', async () => {
+    const user = userEvent.setup()
+    renderTables('/tables/table_newsletter')
+    await screen.findByRole('heading', { name: 'Newsletter' })
+    const menu = screen.getByRole('button', { name: 'Table menu' })
+
+    menu.focus()
+    await user.keyboard('{Enter}')
+    await user.keyboard('{ArrowDown}')
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('dialog')).toBeVisible()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(menu).toHaveFocus()
+
+    menu.focus()
+    await user.keyboard('{Enter}')
+    await user.keyboard('{ArrowDown}')
+    await user.keyboard('{ArrowDown}')
+    await user.keyboard('{Enter}')
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(menu).toHaveFocus()
   })
 
   it('deletes a table after confirming', async () => {
@@ -76,6 +106,8 @@ describe('tables list management', () => {
     expect(
       await screen.findByRole('heading', { name: 'What do you need help with?' }),
     ).toBeVisible()
-    expect(screen.queryByText('Choose a table, or start a new one.')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Choose a table, or start a new one.'),
+    ).not.toBeInTheDocument()
   })
 })

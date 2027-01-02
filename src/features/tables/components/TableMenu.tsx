@@ -20,6 +20,7 @@ export function TableMenu({ tableId, title }: TableMenuProps) {
   const [draft, setDraft] = useState(title)
   const [error, setError] = useState<string | undefined>()
   const cancelDeleteRef = useRef<HTMLButtonElement>(null)
+  const menuTriggerRef = useRef<HTMLButtonElement>(null)
 
   const saveRename = async () => {
     const next = normalizeTableTitle(draft)
@@ -31,7 +32,9 @@ export function TableMenu({ tableId, title }: TableMenuProps) {
       await renameTable(tableId, next)
       setRenameOpen(false)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not rename this table.')
+      setError(
+        caught instanceof Error ? caught.message : 'Could not rename this table.',
+      )
     }
   }
 
@@ -42,7 +45,9 @@ export function TableMenu({ tableId, title }: TableMenuProps) {
       const remaining = tables.filter((table) => table.id !== tableId)
       void navigate(remaining.length === 0 ? '/' : '/tables')
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not delete this table.')
+      setError(
+        caught instanceof Error ? caught.message : 'Could not delete this table.',
+      )
     }
   }
 
@@ -51,7 +56,7 @@ export function TableMenu({ tableId, title }: TableMenuProps) {
       <Menu
         label={title}
         trigger={
-          <IconButton label="Table menu" className="shrink-0">
+          <IconButton ref={menuTriggerRef} label="Table menu" className="shrink-0">
             <MoreIcon />
           </IconButton>
         }
@@ -77,6 +82,7 @@ export function TableMenu({ tableId, title }: TableMenuProps) {
         open={renameOpen}
         onOpenChange={setRenameOpen}
         title="Rename table"
+        returnFocusRef={menuTriggerRef}
         footer={
           <>
             <Button onClick={() => setRenameOpen(false)}>Cancel</Button>
@@ -111,6 +117,7 @@ export function TableMenu({ tableId, title }: TableMenuProps) {
         title={`Delete “${title}”?`}
         description="This removes the conversation and everything on the table. Your bots stay in your collection. You can’t undo this."
         initialFocusRef={cancelDeleteRef}
+        returnFocusRef={menuTriggerRef}
         footer={
           <>
             <Button ref={cancelDeleteRef} onClick={() => setDeleteOpen(false)}>

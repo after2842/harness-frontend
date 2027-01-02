@@ -10,15 +10,20 @@ import {
   type BotPanelHandle,
   type BotPanelState,
 } from '@/features/bots'
-import { botsForIds, botsForTable, firstTableForList, TableMenu } from '@/features/tables'
-import { ConversationView, isAwaitingScenario, useConversation } from '@/features/conversation'
+import {
+  botsForIds,
+  botsForTable,
+  firstTableForList,
+  TableMenu,
+} from '@/features/tables'
+import {
+  ConversationView,
+  isAwaitingScenario,
+  useConversation,
+} from '@/features/conversation'
 import { BackIcon, Button, DownIcon, PlusIcon } from '@/components/ui'
 import { useRoundtableStore } from '@/app/useRoundtableStore'
-import {
-  TableErrorScreen,
-  TableLoadingScreen,
-  TableMissingScreen,
-} from './TableStatus'
+import { TableErrorScreen, TableLoadingScreen, TableMissingScreen } from './TableStatus'
 import type { Bot } from '@/services/types'
 
 export function TablePage() {
@@ -33,12 +38,22 @@ export function TablePage() {
   const removedBot = removed && removed.tableId === tableId ? removed.bot : null
   const [summaryOpen, setSummaryOpen] = useState(false)
   const panelRef = useRef<BotPanelHandle>(null)
+  const panelOpenerRef = useRef<HTMLElement | null>(null)
+  const seatTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const panelWasOpen = useRef(false)
 
-  const requestPanel = (next: BotPanelState) => {
+  const requestPanel = (next: BotPanelState, opener?: HTMLElement | null) => {
+    if (next.kind !== 'closed' && opener) {
+      panelOpenerRef.current = opener
+    }
     if (panelRef.current) {
       panelRef.current.requestPanel(next)
       return
     }
+    setPanel(next)
+  }
+
+  const handlePanelChange = (next: BotPanelState) => {
     setPanel(next)
   }
 
@@ -49,6 +64,21 @@ export function TablePage() {
     const timer = window.setTimeout(() => setRemoved(null), REMOVE_UNDO_MS)
     return () => window.clearTimeout(timer)
   }, [removedBot])
+
+  useEffect(() => {
+    if (panel.kind !== 'closed') {
+      panelWasOpen.current = true
+      return
+    }
+    if (!panelWasOpen.current) {
+      return
+    }
+    panelWasOpen.current = false
+    const opener = panelOpenerRef.current
+    if (opener?.isConnected) {
+      opener.focus()
+    }
+  }, [panel.kind])
 
   if (!tableId) {
     return null
@@ -77,7 +107,8 @@ export function TablePage() {
   )
   const atLimit = seated.length >= MAX_BOTS_PER_TABLE
   const limitReasonId = 'bot-limit-reason'
-  const joining = table.conversation.phase === 'joining' || !table.conversation.botsArrived
+  const joining =
+    table.conversation.phase === 'joining' || !table.conversation.botsArrived
   const liveDiscussion = Object.values(table.conversation.discussions).find(
     (discussion) => discussion.status === 'live',
   )
@@ -114,9 +145,9 @@ export function TablePage() {
               aria-disabled={atLimit}
               aria-describedby={atLimit ? limitReasonId : undefined}
               className="shrink-0 px-1 pane:px-5"
-              onClick={() => {
+              onClick={(event) => {
                 if (!atLimit) {
-                  requestPanel({ kind: 'add' })
+                  requestPanel({ kind: 'add' }, event.currentTarget)
                 }
               }}
             >
@@ -139,7 +170,9 @@ export function TablePage() {
             aria-expanded={summaryOpen}
           >
             <span className="shrink-0">On the table</span>
-            <b className="min-w-0 text-left font-medium text-ink">{table.summary.shortLine}</b>
+            <b className="min-w-0 text-left font-medium text-ink">
+              {table.summary.shortLine}
+            </b>
             <span aria-hidden="true" className={summaryOpen ? 'rotate-180' : undefined}>
               <DownIcon size={16} />
             </span>
@@ -163,7 +196,11 @@ export function TablePage() {
         {conversation.actionError ? (
           <p className="mt-3 text-small" role="alert">
             {conversation.actionError}{' '}
-            <button type="button" className="underline" onClick={conversation.clearActionError}>
+            <button
+              type="button"
+              className="underline"
+              onClick={conversation.clearActionError}
+            >
               Dismiss
             </button>
           </p>
@@ -175,7 +212,10 @@ export function TablePage() {
             selectedBotId={menuBot?.id}
             speakingBotId={speakingBotId}
             askOnlyBotId={table.conversation.askOnlyBotId}
-            onSelect={(bot) => setMenuBot(bot)}
+            onSelect={(bot, trigger) => {
+              seatTriggerRef.current = trigger
+              setMenuBot(bot)
+            }}
           />
           {menuBot ? (
             <BotMenu
@@ -191,11 +231,17 @@ export function TablePage() {
                 setMenuBot(null)
               }}
               onReplace={() => {
-                requestPanel({ kind: 'replace', botId: menuBot.id })
+                requestPanel(
+                  { kind: 'replace', botId: menuBot.id },
+                  seatTriggerRef.current,
+                )
                 setMenuBot(null)
               }}
               onEdit={() => {
-                requestPanel({ kind: 'edit', botId: menuBot.id })
+                requestPanel(
+                  { kind: 'edit', botId: menuBot.id },
+                  seatTriggerRef.current,
+                )
                 setMenuBot(null)
               }}
               onRemove={() => {
@@ -225,14 +271,11 @@ export function TablePage() {
         />
         {showQuiet ? (
           <section className="mt-6 text-center">
-            <h2 className="font-display text-title">It’s quiet in here</h2>
-            <p className="mt-2 text-muted">
-              Add a bot to pick the conversation back up.
-            </p>
+            <p className="text-muted">No bots left at this table.</p>
             <Button
               className="mt-5"
               variant="primary"
-              onClick={() => requestPanel({ kind: 'add' })}
+              onClick={(event) => requestPanel({ kind: 'add' }, event.currentTarget)}
             >
               Add a bot
             </Button>
@@ -261,7 +304,7 @@ export function TablePage() {
         bots={conversation.bots}
         tables={conversation.tables}
         panel={panel}
-        onPanelChange={setPanel}
+        onPanelChange={handlePanelChange}
       />
     </div>
   )

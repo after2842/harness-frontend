@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { Button, Dialog } from '@/components/ui'
 import { tablesWhereBotSits } from '@/lib/tablesWhereBotSits'
 import { useRoundtableStore } from '@/app/useRoundtableStore'
@@ -77,13 +77,31 @@ export const BotPanel = forwardRef<BotPanelHandle, BotPanelProps>(function BotPa
 
   useImperativeHandle(ref, () => ({ requestPanel }))
 
+  const closePanel = () => applyPanel({ kind: 'closed' })
+  const requestClose = () => requestPanel({ kind: 'closed' })
+  const requestCloseRef = useRef(requestClose)
+  requestCloseRef.current = requestClose
+  const unsavedOpenRef = useRef(unsavedOpen)
+  unsavedOpenRef.current = unsavedOpen
+
+  useEffect(() => {
+    if (panel.kind === 'closed') {
+      return
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || unsavedOpenRef.current) {
+        return
+      }
+      event.preventDefault()
+      requestCloseRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [panel.kind])
+
   if (panel.kind === 'closed') {
     return null
   }
-
-  const closePanel = () => applyPanel({ kind: 'closed' })
-
-  const requestClose = () => requestPanel({ kind: 'closed' })
 
   const editingBot =
     panel.kind === 'edit' ? bots.find((bot) => bot.id === panel.botId) : undefined
@@ -196,9 +214,7 @@ export const BotPanel = forwardRef<BotPanelHandle, BotPanelProps>(function BotPa
             >
               Keep editing
             </Button>
-            <Button
-              onClick={() => applyPanel(pendingPanel ?? { kind: 'closed' })}
-            >
+            <Button onClick={() => applyPanel(pendingPanel ?? { kind: 'closed' })}>
               Discard
             </Button>
             <Button
