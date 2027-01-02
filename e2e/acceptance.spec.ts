@@ -169,6 +169,8 @@ test('matches mobile status screens at 375px and keeps desktop 404 actions', asy
 
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/tables/nope')
-  await expect(page.getByRole('link', { name: 'Open Product launch' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'New table' })).toHaveCount(0)
+  const missing = page.getByRole('main')
+  await expect(missing.getByRole('link', { name: 'Open Product launch' })).toBeVisible()
+  await expect(missing.getByRole('link', { name: 'New table' })).toHaveCount(0)
+  await expect(missing.getByRole('link', { name: 'Back to tables' })).toHaveCount(0)
 })
