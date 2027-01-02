@@ -107,6 +107,7 @@ export function MessageList({
     const openedOnDecision = openedWithDecision.current
     openedWithDecision.current = false
     if (revealSentMessage.current) {
+      revealSentMessage.current = false
       node.scrollTop = node.scrollHeight
       return
     }

@@ -37,13 +37,13 @@ test('keeps one conversation tree when the layout widens from cover to open', as
   await expect(conversation).toBeVisible()
 })
 
-test('captures table layout screenshots', async ({ page }) => {
+test('captures table layout screenshots', async ({ page }, testInfo) => {
   for (const shot of SHOTS) {
     await page.setViewportSize({ width: shot.width, height: shot.height })
     await page.goto('/tables/table_launch')
     await expect(page.getByRole('heading', { name: 'Product launch' })).toBeVisible()
     await page.screenshot({
-      path: `/opt/cursor/artifacts/layout_${shot.name}.png`,
+      path: testInfo.outputPath(`layout_${shot.name}.png`),
       fullPage: false,
     })
   }
