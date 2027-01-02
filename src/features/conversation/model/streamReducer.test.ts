@@ -68,4 +68,16 @@ describe('applyStreamEvent', () => {
     expect(tool?.type === 'tool' ? tool.errorMessage : '').toContain('stripe.com')
     expect(state.turns.t1?.open).toBe(false)
   })
+
+  it('keeps a cut-off turn open until message.done and turn.end arrive', () => {
+    let state = createStreamTableState('table_1')
+    state = applyStreamEvent(state, event(1, 'turn.start', { turnId: 't1', botId: 'maya' }))
+    state = applyStreamEvent(
+      state,
+      event(2, 'message.delta', { turnId: 't1', text: 'Plan the' }),
+    )
+    expect(state.turns.t1?.open).toBe(true)
+    expect(state.messages.msg_t1?.done).toBe(false)
+    expect(streamMessageText(state.messages.msg_t1!)).toBe('Plan the')
+  })
 })

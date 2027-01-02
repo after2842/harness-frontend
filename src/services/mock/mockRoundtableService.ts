@@ -21,7 +21,7 @@ import {
 } from '@/features/tables/model/tables'
 import { SAM_BOT_ID, UNDO_WINDOW_MS } from '@/lib/constants'
 import { createId } from '@/lib/ids'
-import type { StreamEvent } from '@/services/contracts/streamEvents'
+import { parseStreamEvent, type StreamEvent } from '@/services/contracts/streamEvents'
 import type { RoundtableService } from '@/services/roundtableService'
 import type {
   Bot,
@@ -194,8 +194,12 @@ export function createMockRoundtableService(
   }
 
   const emitStream = (event: StreamEvent) => {
-    for (const listener of streamListeners.get(event.tableId) ?? []) {
-      listener(event)
+    const parsed = parseStreamEvent(event)
+    if (!parsed) {
+      return
+    }
+    for (const listener of streamListeners.get(parsed.tableId) ?? []) {
+      listener(parsed)
     }
   }
 
