@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, NavLink } from 'react-router'
 import { Button, IconButton, PlusIcon, SearchIcon } from '@/components/ui'
+import { AppearanceMenu } from '@/app/AppearanceMenu'
 import { useRoundtableStore } from '@/app/useRoundtableStore'
 import {
   botsForIds,
@@ -30,17 +31,20 @@ export function TablesList({ brand }: TablesListProps) {
       <div className="mb-3 flex items-center justify-between px-3">
         {brand ? <div className="hidden pane:block">{brand}</div> : null}
         <h1 className="font-display text-[36px] pane:hidden">Tables</h1>
-        <IconButton
-          label={searchOpen ? 'Close search' : 'Search tables'}
-          onClick={() => {
-            setSearchOpen((open) => !open)
-            if (searchOpen) {
-              setQuery('')
-            }
-          }}
-        >
-          <SearchIcon />
-        </IconButton>
+        <div className="flex items-center gap-1">
+          <IconButton
+            label={searchOpen ? 'Close search' : 'Search tables'}
+            onClick={() => {
+              setSearchOpen((open) => !open)
+              if (searchOpen) {
+                setQuery('')
+              }
+            }}
+          >
+            <SearchIcon />
+          </IconButton>
+          <AppearanceMenu />
+        </div>
       </div>
       {searchOpen || searching ? (
         <label className="mb-2 block px-2">
@@ -85,7 +89,7 @@ export function TablesList({ brand }: TablesListProps) {
         {waiting.length > 0 ? (
           <section>
             <p className="flex items-center gap-2 px-1 pt-2 pb-2 text-meta font-bold">
-              <span className="inline-block size-2.5 rounded-full bg-ink ring-2 ring-accent" />
+              <span className="inline-block size-2.5 rounded-full bg-accent" />
               Your call
             </p>
             {waiting.map((table) => (

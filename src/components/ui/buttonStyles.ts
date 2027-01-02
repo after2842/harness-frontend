@@ -12,7 +12,7 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
   quiet:
     'border-transparent bg-transparent px-3.5 text-muted hover:bg-fill hover:text-ink active:bg-fill-hover active:text-ink',
   accent:
-    'border-transparent bg-accent font-bold text-ink hover:bg-accent-hover active:bg-accent-pressed',
+    'border-transparent bg-accent font-bold text-on-accent hover:bg-accent-hover active:bg-accent-pressed',
 }
 
 const DISABLED_CLASS =

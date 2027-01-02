@@ -23,6 +23,9 @@
   --color-accent-soft-muted: var(--accent-soft-muted);
   --color-skeleton: var(--skeleton);
   --color-on-ink: var(--on-ink);
+  --color-on-accent: var(--on-accent);
+  --color-disabled: var(--disabled);
+  --color-scrim: var(--scrim);
   --color-overlay: var(--overlay);
 
   --font-sans: var(--font);
@@ -108,8 +111,20 @@
   }
 
   :focus-visible {
-    outline: var(--focus-width) solid var(--ink);
-    outline-offset: var(--focus-offset);
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+@custom-variant dark {
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme='light']), :root:not([data-theme='light']) *) {
+      @slot;
+    }
   }
 }
 
