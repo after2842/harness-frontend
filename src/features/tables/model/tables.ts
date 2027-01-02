@@ -72,7 +72,12 @@ export function lastPreviewFromTable(table: Table): string {
       continue
     }
     if (entry.message.kind === 'bot') {
-      return entry.message.text
+      return (
+        entry.message.parts
+          ?.filter((part) => part.type === 'text')
+          .map((part) => part.text)
+          .join('') || entry.message.text
+      )
     }
     if (entry.message.kind === 'user') {
       return `You: ${entry.message.text}`

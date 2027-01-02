@@ -21,6 +21,7 @@ import {
 } from '@/features/tables/model/tables'
 import { SAM_BOT_ID, UNDO_WINDOW_MS } from '@/lib/constants'
 import { createId } from '@/lib/ids'
+import type { StreamEvent } from '@/services/contracts/streamEvents'
 import type { RoundtableService } from '@/services/roundtableService'
 import type {
   Bot,
@@ -47,6 +48,7 @@ import {
   titleFromGeneralPrompt,
 } from './scenarios'
 import { migrateSnapshot } from './snapshotSchema'
+import { withBotMessageParts } from '@/features/conversation/model/messageParts'
 import type { SnapshotStorage } from './storage'
 
 export const JOIN_DELAY_MS = 320
@@ -79,6 +81,9 @@ export function createMockRoundtableService(
   const pausedUndoMs = new Map<TableId, number>()
   const turnTimers = new Map<TableId, ReturnType<typeof setTimeout>>()
   const listeners = new Map<TableId, Set<(table: Table) => void>>()
+  const streamListeners = new Map<TableId, Set<(event: StreamEvent) => void>>()
+  const streamAborts = new Map<TableId, AbortController>()
+  const streamSeq = new Map<TableId, number>()
   let replyIndex = 0
 
   const persist = () => {
@@ -183,15 +188,114 @@ export function createMockRoundtableService(
     }
     const timer = setTimeout(() => {
       turnTimers.delete(tableId)
-      const current = snapshot.tables.find((item) => item.id === tableId)
-      if (!current || current.conversation.phase === 'stopped') {
-        return
-      }
-      const conversation = advanceConversation(current.conversation, isoNow())
-      replaceTable(withConversation(current, conversation))
-      scheduleTurns(tableId)
+      void playNextTurn(tableId)
     }, delayBeforeTurn(table))
     turnTimers.set(tableId, timer)
+  }
+
+  const emitStream = (event: StreamEvent) => {
+    for (const listener of streamListeners.get(event.tableId) ?? []) {
+      listener(event)
+    }
+  }
+
+  const nextSeq = (tableId: TableId) => {
+    const seq = (streamSeq.get(tableId) ?? 0) + 1
+    streamSeq.set(tableId, seq)
+    return seq
+  }
+
+  const wait = (ms: number, signal: AbortSignal) =>
+    new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => resolve(), ms)
+      signal.addEventListener(
+        'abort',
+        () => {
+          clearTimeout(timer)
+          reject(new DOMException('Aborted', 'AbortError'))
+        },
+        { once: true },
+      )
+    })
+
+  const playBotStream = async (
+    tableId: TableId,
+    botId: string,
+    text: string,
+    signal: AbortSignal,
+  ) => {
+    const turnId = createId('turn')
+    const messageId = createId('msg')
+    const envelope = () => ({
+      id: createId('evt'),
+      seq: nextSeq(tableId),
+      tableId,
+    })
+    emitStream({ ...envelope(), type: 'turn.start', turnId, botId })
+    emitStream({
+      ...envelope(),
+      type: 'reasoning.delta',
+      turnId,
+      text: 'Checking what the table already knows.',
+    })
+    emitStream({ ...envelope(), type: 'reasoning.done', turnId, durationMs: 400 })
+    if (botId === 'theo' || botId === 'sam') {
+      const callId = createId('call')
+      emitStream({
+        ...envelope(),
+        type: 'tool.start',
+        turnId,
+        callId,
+        name: 'search',
+        label: 'Searching the web',
+      })
+      emitStream({ ...envelope(), type: 'tool.args.delta', callId, text: 'launch page' })
+      emitStream({
+        ...envelope(),
+        type: 'tool.result',
+        callId,
+        summary: 'Found a short note on launch pages.',
+        ok: true,
+      })
+    }
+    const chunkSize = 24
+    for (let index = 0; index < text.length; index += chunkSize) {
+      await wait(16, signal)
+      emitStream({
+        ...envelope(),
+        type: 'message.delta',
+        turnId,
+        text: text.slice(index, index + chunkSize),
+      })
+    }
+    emitStream({ ...envelope(), type: 'message.done', turnId, messageId })
+    emitStream({ ...envelope(), type: 'turn.end', turnId, reason: 'complete' })
+  }
+
+  const playNextTurn = async (tableId: TableId) => {
+    const current = snapshot.tables.find((item) => item.id === tableId)
+    if (!current || current.conversation.phase === 'stopped') {
+      return
+    }
+    const turn = current.conversation.pendingTurns[0]
+    if (turn && (turn.kind === 'botMessage' || turn.kind === 'reply')) {
+      const controller = new AbortController()
+      streamAborts.set(tableId, controller)
+      try {
+        await playBotStream(tableId, turn.botId, turn.text, controller.signal)
+      } catch {
+        streamAborts.delete(tableId)
+        return
+      }
+      streamAborts.delete(tableId)
+    }
+    const latest = snapshot.tables.find((item) => item.id === tableId)
+    if (!latest || latest.conversation.phase === 'stopped') {
+      return
+    }
+    const conversation = advanceConversation(latest.conversation, isoNow())
+    replaceTable(withConversation(latest, conversation))
+    scheduleTurns(tableId)
   }
 
   const chosenOption = (table: Table): DecisionOption | undefined => {
@@ -296,13 +400,13 @@ export function createMockRoundtableService(
         ...table.conversation.timeline,
         {
           kind: 'message' as const,
-          message: {
+          message: withBotMessageParts({
             id: createId('msg'),
             kind: 'bot' as const,
             botId: seatedFollowUpBot,
             text,
             createdAt: isoNow(),
-          },
+          }),
         },
       ],
     }
@@ -687,6 +791,8 @@ export function createMockRoundtableService(
         clearTimeout(timer)
         turnTimers.delete(tableId)
       }
+      streamAborts.get(tableId)?.abort()
+      streamAborts.delete(tableId)
       const next = withConversation(table, stopConversation(table.conversation))
       replaceTable(next)
       return next
@@ -817,6 +923,15 @@ export function createMockRoundtableService(
       const current = listeners.get(tableId) ?? new Set()
       current.add(listener)
       listeners.set(tableId, current)
+      return () => {
+        current.delete(listener)
+      }
+    },
+
+    subscribeToStream(tableId, listener) {
+      const current = streamListeners.get(tableId) ?? new Set()
+      current.add(listener)
+      streamListeners.set(tableId, current)
       return () => {
         current.delete(listener)
       }

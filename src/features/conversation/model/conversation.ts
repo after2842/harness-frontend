@@ -6,6 +6,7 @@ import {
   startUndoWindow,
   undoDecisionChoice,
 } from '@/features/decisions/model/decision'
+import { withBotMessageParts } from './messageParts'
 import type {
   BotId,
   ConversationState,
@@ -114,13 +115,16 @@ export function applyTurn(
     if (!state.seatedBotIds.includes(turn.botId)) {
       return state
     }
-    return appendMessage(state, {
-      id: createId('msg'),
-      kind: 'bot',
-      botId: turn.botId,
-      text: turn.text,
-      createdAt: nowIso,
-    })
+    return appendMessage(
+      state,
+      withBotMessageParts({
+        id: createId('msg'),
+        kind: 'bot',
+        botId: turn.botId,
+        text: turn.text,
+        createdAt: nowIso,
+      }),
+    )
   }
 
   if (turn.kind === 'startDiscussion') {

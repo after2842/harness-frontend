@@ -2,6 +2,12 @@ import { createContext } from 'react'
 import { createStore } from 'zustand/vanilla'
 import type { Bot, BotDraft, RoundtableService, Table, TableListItem } from '@/services'
 import { toTableListItem } from '@/features/tables/model/tables'
+import {
+  applyStreamEvent,
+  createStreamTableState,
+  type StreamTableState,
+} from '@/features/conversation/model/streamReducer'
+import { createFrameScheduler } from '@/features/conversation/model/frameScheduler'
 
 export type TableLoadState =
   | { status: 'loading' }
@@ -18,6 +24,7 @@ export type RoundtableStore = {
   actionError: string | null
   tableLoads: Record<string, TableLoadState>
   currentTableId: string | null
+  streamTables: Record<string, StreamTableState>
   clearActionError: () => void
   loadCatalog: () => Promise<void>
   loadTable: (tableId: string) => Promise<void>
@@ -96,6 +103,7 @@ export function createRoundtableStore(service: RoundtableService) {
       actionError: null,
       tableLoads: {},
       currentTableId: null,
+      streamTables: {},
 
       clearActionError() {
         set({ actionError: null })
@@ -332,10 +340,28 @@ export function createRoundtableStore(service: RoundtableService) {
       },
 
       subscribeToTable(tableId, listener) {
-        return service.subscribeToTable(tableId, (table) => {
+        const stopTable = service.subscribeToTable(tableId, (table) => {
           rememberTable(table)
           listener(table)
         })
+        const scheduler = createFrameScheduler()
+        let streamState = get().streamTables[tableId] ?? createStreamTableState(tableId)
+        const stopStream = service.subscribeToStream(tableId, (event) => {
+          streamState = applyStreamEvent(streamState, event)
+          scheduler.schedule(() => {
+            set({
+              streamTables: {
+                ...get().streamTables,
+                [tableId]: streamState,
+              },
+            })
+          })
+        })
+        return () => {
+          scheduler.cancel()
+          stopStream()
+          stopTable()
+        }
       },
     }
   })

@@ -59,11 +59,40 @@ export type UserMessage = {
   createdAt: string
 }
 
+export type TextPart = {
+  type: 'text'
+  id: string
+  text: string
+}
+
+export type ReasoningPart = {
+  type: 'reasoning'
+  id: string
+  text: string
+  durationMs?: number
+  done: boolean
+}
+
+export type ToolCallPart = {
+  type: 'tool'
+  id: string
+  callId: string
+  name: string
+  label: string
+  args: string
+  summary?: string
+  ok?: boolean
+  errorMessage?: string
+}
+
+export type MessagePart = TextPart | ReasoningPart | ToolCallPart
+
 export type BotMessage = {
   id: MessageId
   kind: 'bot'
   botId: BotId
   text: string
+  parts: MessagePart[]
   createdAt: string
 }
 
