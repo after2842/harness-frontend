@@ -1,15 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { BotMenu } from '@/features/bots/components/BotMenu'
-import { BotPanel } from '@/features/bots/components/BotPanel'
-import { SeatRow } from '@/features/bots/components/SeatRow'
-import { MAX_BOTS_PER_TABLE } from '@/features/bots/model/constants'
-import { CLOSED_PANEL, type BotPanelState } from '@/features/bots/model/botPanel'
-import { botsForIds, botsForTable } from '@/features/tables/model/tables'
-import { TableMenu } from '@/features/tables/components/TableMenu'
-import { ConversationView } from '@/features/conversation/components/ConversationView'
-import { Button } from '@/components/ui'
+import {
+  BotMenu,
+  BotPanel,
+  CLOSED_PANEL,
+  MAX_BOTS_PER_TABLE,
+  REMOVE_UNDO_MS,
+  SeatRow,
+  type BotPanelHandle,
+  type BotPanelState,
+} from '@/features/bots'
+import { botsForIds, botsForTable, firstTableForList, TableMenu } from '@/features/tables'
+import { ConversationView } from '@/features/conversation'
+import { BackIcon, Button } from '@/components/ui'
 import { useRoundtableStore } from '@/app/useRoundtableStore'
+import {
+  TableErrorScreen,
+  TableLoadingScreen,
+  TableMissingScreen,
+} from './TableStatus'
 import type { Bot } from '@/services/types'
 
 export function TablePage() {
@@ -38,14 +47,33 @@ export function TablePage() {
 
   const [menuBot, setMenuBot] = useState<Bot | null>(null)
   const [panel, setPanel] = useState<BotPanelState>(CLOSED_PANEL)
-  const [removedBot, setRemovedBot] = useState<Bot | null>(null)
+  const [removed, setRemoved] = useState<{ tableId: string; bot: Bot } | null>(null)
+  const removedBot = removed && removed.tableId === tableId ? removed.bot : null
   const [summaryOpen, setSummaryOpen] = useState(false)
+  const panelRef = useRef<BotPanelHandle>(null)
+
+  const requestPanel = (next: BotPanelState) => {
+    if (panelRef.current) {
+      panelRef.current.requestPanel(next)
+      return
+    }
+    setPanel(next)
+  }
 
   useEffect(() => {
+    clearActionError()
     if (tableId) {
       void loadTable(tableId)
     }
-  }, [loadTable, tableId])
+  }, [clearActionError, loadTable, tableId])
+
+  useEffect(() => {
+    if (!removedBot) {
+      return
+    }
+    const timer = window.setTimeout(() => setRemoved(null), REMOVE_UNDO_MS)
+    return () => window.clearTimeout(timer)
+  }, [removedBot])
 
   useEffect(() => {
     if (!tableId) {
@@ -60,53 +88,16 @@ export function TablePage() {
     return null
   }
 
-  if (!load || load.loading) {
-    return (
-      <main className="flex min-h-dvh flex-col px-6 py-8">
-        <p className="mt-auto text-center text-muted">Loading your table…</p>
-        <div className="mx-auto mt-4 flex h-14 w-full max-w-3xl items-center rounded-full border border-line bg-fill px-4 text-muted">
-          Loading…
-        </div>
-      </main>
-    )
+  if (!load || load.status === 'loading') {
+    return <TableLoadingScreen />
   }
 
-  if (load.error) {
-    return (
-      <main className="flex min-h-dvh flex-col items-center justify-center px-6 text-center">
-        <h1 className="font-display text-title">We couldn’t load this table</h1>
-        <p className="mt-2 max-w-sm text-muted">
-          Something went wrong on our side. Your conversation is safe.
-        </p>
-        <div className="mt-6 flex gap-2">
-          <Link to="/tables">
-            <Button>Back to tables</Button>
-          </Link>
-          <Button variant="primary" onClick={() => void loadTable(tableId)}>
-            Try again
-          </Button>
-        </div>
-      </main>
-    )
+  if (load.status === 'error') {
+    return <TableErrorScreen onRetry={() => void loadTable(tableId)} />
   }
 
-  if (load.missing || !load.table) {
-    const first = tables[0]
-    return (
-      <main className="flex min-h-dvh flex-col items-center justify-center px-6 text-center">
-        <p className="text-meta text-muted">404</p>
-        <h1 className="mt-2 font-display text-title">This table isn’t here</h1>
-        {first ? (
-          <Link to={`/tables/${first.id}`} className="mt-6">
-            <Button variant="primary">Open {first.title}</Button>
-          </Link>
-        ) : (
-          <Link to="/tables/new" className="mt-6">
-            <Button variant="primary">New table</Button>
-          </Link>
-        )}
-      </main>
-    )
+  if (load.status === 'missing') {
+    return <TableMissingScreen firstTable={firstTableForList(tables)} />
   }
 
   const table = load.table
@@ -134,56 +125,63 @@ export function TablePage() {
 
   return (
     <div className="flex min-h-dvh">
-      <main className="mx-auto flex min-h-dvh w-full min-w-0 max-w-3xl flex-1 flex-col px-5 py-6">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <Link
-              to="/tables"
-              className="mb-2 inline-flex min-h-tap items-center text-small md:hidden"
-            >
-              Back to tables
-            </Link>
-            <h1 className="truncate font-display text-title">{table.title}</h1>
-            {joining ? (
-              <p className="mt-1 text-small text-muted">Bots are joining</p>
-            ) : (
-              <button
-                type="button"
-                className="mt-1 flex min-h-tap max-w-full items-center gap-1 truncate text-small text-muted"
-                onClick={() => setSummaryOpen((open) => !open)}
-                aria-expanded={summaryOpen}
-              >
-                <span className="shrink-0">On the table</span>
-                <b className="truncate font-medium text-ink">{table.summary.shortLine}</b>
-                <span aria-hidden="true">{summaryOpen ? '▴' : '▾'}</span>
-              </button>
-            )}
-            {summaryOpen ? (
-              <dl className="mt-2 grid gap-2 rounded-md border border-line bg-surface px-3 py-2 text-small">
-                {table.summary.facts.map((fact) => (
-                  <div key={fact.label} className="flex justify-between gap-3">
-                    <dt className="text-muted">{fact.label}</dt>
-                    <dd>{fact.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : null}
+      <main className="mx-auto flex min-h-dvh w-full min-w-0 max-w-3xl flex-1 flex-col px-4 py-4 md:px-5 md:py-6">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 md:flex md:items-start md:justify-between">
+          <Link
+            to="/tables"
+            aria-label="Back to tables"
+            className="inline-flex min-h-tap min-w-tap items-center justify-center md:hidden"
+          >
+            <BackIcon />
+          </Link>
+          <div className="min-w-0">
+            <h1 className="text-center text-[17px] font-semibold leading-tight md:text-left md:font-display md:text-title md:font-medium">
+              {table.title}
+            </h1>
           </div>
           <div className="flex items-center gap-2">
             <Button
+              aria-label={atLimit ? 'Add a bot' : '+ Add a bot'}
               aria-disabled={atLimit}
               aria-describedby={atLimit ? limitReasonId : undefined}
               onClick={() => {
                 if (!atLimit) {
-                  setPanel({ kind: 'add' })
+                  requestPanel({ kind: 'add' })
                 }
               }}
             >
-              {atLimit ? 'Add a bot' : '+ Add a bot'}
+              <span className="md:hidden">{atLimit ? 'Add' : '+ Add'}</span>
+              <span className="hidden md:inline">{atLimit ? 'Add a bot' : '+ Add a bot'}</span>
             </Button>
             <TableMenu tableId={table.id} title={table.title} />
           </div>
         </div>
+        {joining ? (
+          <p className="mt-1 text-center text-small text-muted md:text-left">
+            Bots are joining
+          </p>
+        ) : (
+          <button
+            type="button"
+            className="mt-1 flex min-h-tap w-full items-center justify-center gap-1 text-small text-muted md:w-auto md:justify-start"
+            onClick={() => setSummaryOpen((open) => !open)}
+            aria-expanded={summaryOpen}
+          >
+            <span className="shrink-0">On the table</span>
+            <b className="min-w-0 text-left font-medium text-ink">{table.summary.shortLine}</b>
+            <span aria-hidden="true">{summaryOpen ? '▴' : '▾'}</span>
+          </button>
+        )}
+        {summaryOpen ? (
+          <dl className="mt-2 grid gap-2 rounded-md border border-line bg-surface px-3 py-2 text-small">
+            {table.summary.facts.map((fact) => (
+              <div key={fact.label} className="flex justify-between gap-3">
+                <dt className="text-muted">{fact.label}</dt>
+                <dd>{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
         {atLimit ? (
           <p id={limitReasonId} className="mt-2 text-small text-muted">
             This table already has {MAX_BOTS_PER_TABLE} bots.
@@ -220,17 +218,17 @@ export function TablePage() {
                 setMenuBot(null)
               }}
               onReplace={() => {
-                setPanel({ kind: 'replace', botId: menuBot.id })
+                requestPanel({ kind: 'replace', botId: menuBot.id })
                 setMenuBot(null)
               }}
               onEdit={() => {
-                setPanel({ kind: 'edit', botId: menuBot.id })
+                requestPanel({ kind: 'edit', botId: menuBot.id })
                 setMenuBot(null)
               }}
               onRemove={() => {
                 void removeBot(table.id, menuBot.id)
                   .then(() => {
-                    setRemovedBot(menuBot)
+                    setRemoved({ tableId: table.id, bot: menuBot })
                     setMenuBot(null)
                   })
                   .catch(() => undefined)
@@ -279,7 +277,7 @@ export function TablePage() {
               <Button
                 className="mt-5"
                 variant="primary"
-                onClick={() => setPanel({ kind: 'add' })}
+                onClick={() => requestPanel({ kind: 'add' })}
               >
                 Add a bot
               </Button>
@@ -326,7 +324,7 @@ export function TablePage() {
               className="min-h-tap px-3 font-medium text-on-ink underline"
               onClick={() => {
                 void addBot(table.id, removedBot.id)
-                  .then(() => setRemovedBot(null))
+                  .then(() => setRemoved(null))
                   .catch(() => undefined)
               }}
             >
@@ -336,10 +334,10 @@ export function TablePage() {
         ) : null}
       </main>
       <BotPanel
+        ref={panelRef}
         table={table}
         bots={bots}
         tables={tables}
-        seatedLooks={seated.map((bot) => bot.look)}
         panel={panel}
         onPanelChange={setPanel}
       />

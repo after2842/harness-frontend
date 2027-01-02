@@ -11,18 +11,26 @@ function TableRoute() {
   return <TablePage key={tableId} />
 }
 
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<FirstRunPage />} />
+      <Route element={<AppShell />}>
+        <Route path="/tables" element={<TablesPage />} />
+        <Route path="/tables/new" element={<NewTablePage />} />
+        <Route path="/tables/:tableId" element={<TableRoute />} />
+      </Route>
+      <Route element={<AppShell />}>
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  )
+}
+
 export function AppRouter() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<FirstRunPage />} />
-        <Route element={<AppShell />}>
-          <Route path="/tables" element={<TablesPage />} />
-          <Route path="/tables/new" element={<NewTablePage />} />
-          <Route path="/tables/:tableId" element={<TableRoute />} />
-        </Route>
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      <AppRoutes />
     </BrowserRouter>
   )
 }

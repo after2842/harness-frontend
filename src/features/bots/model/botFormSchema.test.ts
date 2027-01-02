@@ -6,7 +6,6 @@ describe('botFormSchema', () => {
     const result = botFormSchema.safeParse({
       job: '',
       name: 'Nell',
-      role: 'Support lead',
       personality: 'Calm',
       look: { shape: 'pill', outlined: true },
     })

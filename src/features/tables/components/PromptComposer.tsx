@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { BotAvatar } from '@/features/bots'
-import { Button, Chip } from '@/components/ui'
+import { ArrowRightIcon, Button, Chip } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { PROMPT_MAX_LENGTH, SUGGESTION_CHIPS } from '../model/constants'
 
@@ -41,6 +41,8 @@ export function PromptComposer({
     setSubmitting(true)
     try {
       await onSubmit(trimmed.slice(0, PROMPT_MAX_LENGTH))
+    } catch {
+      // The page shows the store error.
     } finally {
       setSubmitting(false)
     }
@@ -133,19 +135,7 @@ export function PromptComposer({
           >
             {submitLabel}
             <span className="grid size-8 place-items-center rounded-full bg-ink text-on-ink">
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </svg>
+              <ArrowRightIcon size={18} />
             </span>
           </Button>
         </div>

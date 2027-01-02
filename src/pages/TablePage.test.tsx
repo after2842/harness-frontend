@@ -1,17 +1,11 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useParams } from 'react-router'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { AppProviders } from '@/app/providers'
-import { AppShell } from '@/app/layout/AppShell'
-import { TablePage } from '@/pages/TablePage'
+import { AppRoutes } from '@/app/router'
 import { createMemoryStorage, createMockRoundtableService } from '@/services'
 import { createSeedSnapshot } from '@/services/mock/seed'
-
-function TableRoute() {
-  const { tableId } = useParams()
-  return <TablePage key={tableId} />
-}
 
 function renderTable(path: string) {
   const service = createMockRoundtableService({
@@ -22,11 +16,7 @@ function renderTable(path: string) {
     ...render(
       <AppProviders service={service}>
         <MemoryRouter initialEntries={[path]}>
-          <Routes>
-            <Route element={<AppShell />}>
-              <Route path="/tables/:tableId" element={<TableRoute />} />
-            </Route>
-          </Routes>
+          <AppRoutes />
         </MemoryRouter>
       </AppProviders>,
     ),
@@ -68,12 +58,14 @@ describe('table bot management', () => {
     await user.click(screen.getByRole('button', { name: 'Create a new bot' }))
     await user.type(screen.getByLabelText('What’s their job?'), 'Keeps notes.')
     await user.type(screen.getByLabelText('Name'), 'Rio')
-    await user.type(screen.getByLabelText('Role'), 'Scribe')
+    expect(screen.queryByLabelText('Role')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add Rio to the table' }))
     const table = await service.getTable('table_launch')
     expect(table?.botIds).toHaveLength(3)
     expect(table?.botIds).not.toContain('maya')
-    expect((await service.listBots()).some((bot) => bot.name === 'Rio')).toBe(true)
+    const rio = (await service.listBots()).find((bot) => bot.name === 'Rio')
+    expect(rio?.role).toBe('')
+    expect(rio?.job).toBe('Keeps notes.')
   })
 
   it('removes a bot and restores that seat with undo', async () => {
@@ -167,5 +159,38 @@ describe('table bot management', () => {
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeVisible()
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     expect((await service.getBot('maya'))?.job).toBe('Turns goals into a weekly plan.')
+  })
+
+  it('asks before switching from a dirty edit form to another bot', async () => {
+    const user = userEvent.setup()
+    const { service } = renderTable('/tables/table_launch')
+    await screen.findByRole('heading', { name: 'Product launch' })
+    await user.click(screen.getByRole('button', { name: 'Maya' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
+    const job = screen.getByLabelText('What’s their job?')
+    await user.clear(job)
+    await user.type(job, 'Turns goals into a weekly plan.')
+    await user.click(screen.getByRole('button', { name: 'Theo' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Save changes to Maya?')).toBeVisible()
+    await user.click(within(dialog).getByRole('button', { name: 'Discard' }))
+    expect(screen.getByRole('heading', { name: 'Edit Theo' })).toBeVisible()
+    expect(screen.getByLabelText('What’s their job?')).toHaveValue(
+      'Finds the first customers and writes launch copy that sounds human.',
+    )
+    expect((await service.getBot('theo'))?.job).toBe(
+      'Finds the first customers and writes launch copy that sounds human.',
+    )
+    expect((await service.getBot('maya'))?.job).toBe(
+      'Turns big goals into a week-by-week plan.',
+    )
+  })
+
+  it('offers one action when a table is missing', async () => {
+    renderTable('/tables/missing-table')
+    expect(await screen.findByRole('heading', { name: 'This table isn’t here' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Open Product launch' })).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'New table' })).not.toBeInTheDocument()
   })
 })

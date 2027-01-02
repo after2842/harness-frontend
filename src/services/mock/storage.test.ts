@@ -54,8 +54,7 @@ describe('snapshot storage', () => {
   })
 
   it('loads the current seed snapshot', () => {
-    expect(parseSnapshot(createSeedSnapshot())?.bots.some((bot) => bot.id === 'sam')).toBe(
-      true,
-    )
+    const snapshot = createSeedSnapshot()
+    expect(parseSnapshot(snapshot)).toEqual(snapshot)
   })
 })

@@ -28,7 +28,6 @@ export const botFormSchema = z.object({
     .trim()
     .min(1, 'Give this bot a name.')
     .max(BOT_NAME_MAX, `Keep the name to ${BOT_NAME_MAX} characters.`),
-  role: z.string().trim().min(1, 'Add a short role.'),
   personality: z.enum(PERSONALITIES),
   look: z.object({
     shape: z.enum(BOT_SHAPES),

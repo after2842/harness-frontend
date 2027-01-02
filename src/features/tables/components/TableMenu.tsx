@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button, Dialog, IconButton, Menu, MoreIcon, TextField } from '@/components/ui'
 import { useRoundtableStore } from '@/app/useRoundtableStore'
@@ -19,6 +19,7 @@ export function TableMenu({ tableId, title }: TableMenuProps) {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [draft, setDraft] = useState(title)
   const [error, setError] = useState<string | undefined>()
+  const cancelDeleteRef = useRef<HTMLButtonElement>(null)
 
   const saveRename = async () => {
     const next = normalizeTableTitle(draft)
@@ -26,15 +27,23 @@ export function TableMenu({ tableId, title }: TableMenuProps) {
       setError('Use 1 to 40 characters.')
       return
     }
-    await renameTable(tableId, next)
-    setRenameOpen(false)
+    try {
+      await renameTable(tableId, next)
+      setRenameOpen(false)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not rename this table.')
+    }
   }
 
   const confirmDelete = async () => {
-    await deleteTable(tableId)
-    setDeleteOpen(false)
-    const remaining = tables.filter((table) => table.id !== tableId)
-    void navigate(remaining.length === 0 ? '/' : '/tables')
+    try {
+      await deleteTable(tableId)
+      setDeleteOpen(false)
+      const remaining = tables.filter((table) => table.id !== tableId)
+      void navigate(remaining.length === 0 ? '/' : '/tables')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not delete this table.')
+    }
   }
 
   return (
@@ -71,38 +80,54 @@ export function TableMenu({ tableId, title }: TableMenuProps) {
         footer={
           <>
             <Button onClick={() => setRenameOpen(false)}>Cancel</Button>
-            <Button variant="primary" onClick={() => void saveRename()}>
+            <Button variant="primary" type="submit" form="rename-table-form">
               Save
             </Button>
           </>
         }
       >
-        <TextField
-          label="Table name"
-          value={draft}
-          maxLength={TABLE_TITLE_MAX_LENGTH}
-          error={error}
-          onChange={(event) => {
-            setDraft(event.target.value)
-            setError(undefined)
+        <form
+          id="rename-table-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void saveRename()
           }}
-        />
+        >
+          <TextField
+            label="Table name"
+            value={draft}
+            maxLength={TABLE_TITLE_MAX_LENGTH}
+            error={error}
+            onChange={(event) => {
+              setDraft(event.target.value)
+              setError(undefined)
+            }}
+          />
+        </form>
       </Dialog>
       <Dialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         title={`Delete “${title}”?`}
         description="This removes the conversation and everything on the table. Your bots stay in your collection. You can’t undo this."
-        initialFocus="cancel"
+        initialFocusRef={cancelDeleteRef}
         footer={
           <>
-            <Button onClick={() => setDeleteOpen(false)}>Cancel</Button>
+            <Button ref={cancelDeleteRef} onClick={() => setDeleteOpen(false)}>
+              Cancel
+            </Button>
             <Button variant="primary" onClick={() => void confirmDelete()}>
               Delete table
             </Button>
           </>
         }
-      />
+      >
+        {error ? (
+          <p className="text-small" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </Dialog>
     </>
   )
 }

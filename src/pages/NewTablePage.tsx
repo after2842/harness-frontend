@@ -6,6 +6,7 @@ import { PromptComposer } from '@/features/tables'
 export function NewTablePage() {
   const navigate = useNavigate()
   const createTable = useRoundtableStore((state) => state.createTable)
+  const actionError = useRoundtableStore((state) => state.actionError)
 
   return (
     <main className="flex min-h-dvh flex-col bg-bg">
@@ -25,6 +26,11 @@ export function NewTablePage() {
           void navigate(`/tables/${table.id}`)
         }}
       />
+      {actionError ? (
+        <p className="px-6 pb-6 text-center text-small" role="alert">
+          {actionError}
+        </p>
+      ) : null}
     </main>
   )
 }

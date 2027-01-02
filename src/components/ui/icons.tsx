@@ -47,6 +47,14 @@ export function BackIcon(props: IconProps) {
   )
 }
 
+export function ArrowRightIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </Svg>
+  )
+}
+
 export function ChevronIcon(props: IconProps) {
   return (
     <Svg {...props}>
@@ -99,6 +107,14 @@ export function PlayIcon(props: IconProps) {
   return (
     <Svg {...props}>
       <path d="M8 6.5v11l9-5.5-9-5.5z" fill="currentColor" stroke="none" />
+    </Svg>
+  )
+}
+
+export function RefreshIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7" />
     </Svg>
   )
 }

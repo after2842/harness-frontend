@@ -15,6 +15,7 @@ import {
   filterBots,
   filterTables,
   lastPreviewFromTable,
+  normalizeTableTitle,
   toTableListItem,
 } from '@/features/tables/model/tables'
 import { UNDO_WINDOW_MS } from '@/lib/constants'
@@ -341,8 +342,8 @@ export function createMockRoundtableService(
 
     async renameTable(tableId, title) {
       const table = getTableOrThrow(tableId)
-      const trimmed = title.trim()
-      if (trimmed.length < 1 || trimmed.length > 40) {
+      const trimmed = normalizeTableTitle(title)
+      if (!trimmed) {
         throw new Error('Use 1 to 40 characters.')
       }
       const next = { ...table, title: trimmed, updatedAt: isoNow() }
@@ -402,12 +403,30 @@ export function createMockRoundtableService(
       return next
     },
 
-    async createBot(draft, tableId) {
-      const bot: Bot = { id: createId('bot'), ...draft }
+    async createBot(draft, tableId, replaceBotId) {
+      const bot: Bot = {
+        id: createId('bot'),
+        name: draft.name,
+        job: draft.job,
+        role: draft.role?.trim() ?? '',
+        personality: draft.personality,
+        look: draft.look,
+      }
       snapshot = { ...snapshot, bots: [...snapshot.bots, bot] }
       persist()
-      if (tableId) {
-        await this.addBot(tableId, bot.id)
+      try {
+        if (tableId && replaceBotId) {
+          await this.replaceBot(tableId, replaceBotId, bot.id)
+        } else if (tableId) {
+          await this.addBot(tableId, bot.id)
+        }
+      } catch (error) {
+        snapshot = {
+          ...snapshot,
+          bots: snapshot.bots.filter((item) => item.id !== bot.id),
+        }
+        persist()
+        throw error
       }
       return bot
     },
@@ -417,7 +436,11 @@ export function createMockRoundtableService(
       if (!existing) {
         throw new Error(`Bot ${botId} was not found`)
       }
-      const bot = { ...existing, ...draft }
+      const bot = {
+        ...existing,
+        ...draft,
+        role: draft.role ?? existing.role,
+      }
       snapshot = {
         ...snapshot,
         bots: snapshot.bots.map((item) => (item.id === botId ? bot : item)),

@@ -1,7 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link, NavLink } from 'react-router'
 import { Button, IconButton, SearchIcon } from '@/components/ui'
-import { Brand } from '@/app/layout/Brand'
 import { useRoundtableStore } from '@/app/useRoundtableStore'
 import {
   botsForIds,
@@ -12,12 +11,14 @@ import {
 import { BotCluster } from './BotCluster'
 
 type TablesListProps = {
-  showBrand?: boolean
+  brand?: ReactNode
 }
 
-export function TablesList({ showBrand = true }: TablesListProps) {
+export function TablesList({ brand }: TablesListProps) {
   const tables = useRoundtableStore((state) => state.tables)
   const bots = useRoundtableStore((state) => state.bots)
+  const catalogError = useRoundtableStore((state) => state.catalogError)
+  const loadCatalog = useRoundtableStore((state) => state.loadCatalog)
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const visible = useMemo(() => filterTables(tables, query), [query, tables])
@@ -27,11 +28,7 @@ export function TablesList({ showBrand = true }: TablesListProps) {
   return (
     <aside className="flex h-full min-h-0 flex-col border-r border-line px-3 py-5">
       <div className="mb-3 flex items-center justify-between px-3">
-        {showBrand ? (
-          <div className="hidden md:block">
-            <Brand />
-          </div>
-        ) : null}
+        {brand ? <div className="hidden md:block">{brand}</div> : null}
         <h1 className="font-display text-[36px] md:hidden">Tables</h1>
         <IconButton
           label={searchOpen ? 'Close search' : 'Search tables'}
@@ -65,7 +62,16 @@ export function TablesList({ showBrand = true }: TablesListProps) {
         </label>
       ) : null}
       <nav className="min-h-0 flex-1 overflow-auto px-2" aria-label="Tables">
-        {searching && visible.length === 0 ? (
+        {catalogError ? (
+          <div className="px-3 pt-8 text-center">
+            <p className="font-display text-title">We couldn’t load your tables</p>
+            <p className="mt-2 text-small text-muted">{catalogError}</p>
+            <Button className="mt-5" onClick={() => void loadCatalog()}>
+              Try again
+            </Button>
+          </div>
+        ) : null}
+        {!catalogError && searching && visible.length === 0 ? (
           <div className="flex flex-col items-center px-3 pt-10 text-center">
             <p className="font-display text-title">No tables found</p>
             <p className="mt-2 text-small text-muted">
