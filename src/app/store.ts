@@ -91,7 +91,7 @@ export function createRoundtableStore(service: RoundtableService) {
       service,
       tables: [],
       bots: [],
-      catalogLoading: false,
+      catalogLoading: true,
       catalogError: null,
       actionError: null,
       tableLoads: {},

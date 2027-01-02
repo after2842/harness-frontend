@@ -91,6 +91,41 @@ test('opens an open decision at 375px with Your call in view', async ({ page }) 
   expect(chooseBox!.width).toBeLessThan(optionBox!.width / 2)
 })
 
+test('keeps Your call under the seat row after undo', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/tables/table_launch')
+  await expect(page.getByRole('main').getByText('Your call')).toBeVisible()
+  await page.getByRole('button', { name: 'Choose One-page waitlist' }).click()
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  const yourCall = page.getByRole('main').getByText('Your call')
+  await expect(yourCall).toBeVisible()
+  const yourCallBox = await yourCall.boundingBox()
+  const seatBox = await page.getByRole('button', { name: 'Maya' }).boundingBox()
+  expect(yourCallBox).toBeTruthy()
+  expect(seatBox).toBeTruthy()
+  expect(yourCallBox!.y).toBeGreaterThan(seatBox!.y + seatBox!.height - 4)
+})
+
+test('scrolls to Your call when a followed discussion opens a decision', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/tables/new')
+  await page.getByLabel('What do you need help with?').fill(
+    'We launch in 6 weeks with $2,000. Where do I start?',
+  )
+  await page.getByRole('button', { name: 'Start' }).click()
+  const yourCall = page.getByRole('main').getByText('Your call')
+  await expect(yourCall).toBeVisible({ timeout: 30_000 })
+  const yourCallBox = await yourCall.boundingBox()
+  const seatBox = await page.getByRole('button', { name: 'Maya' }).boundingBox()
+  expect(yourCallBox).toBeTruthy()
+  expect(seatBox).toBeTruthy()
+  expect(yourCallBox!.y).toBeGreaterThan(seatBox!.y + seatBox!.height - 4)
+  expect(yourCallBox!.y).toBeLessThan(700)
+})
+
 test('treats a composer message as chat while a decision is open', async ({
   page,
 }) => {
