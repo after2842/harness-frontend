@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { Brand } from '@/app/layout/Brand'
-import { useRoundtableStore } from '@/app/store'
+import { useRoundtableStore } from '@/app/useRoundtableStore'
 import { PromptComposer } from '@/features/tables'
 
 export function FirstRunPage() {

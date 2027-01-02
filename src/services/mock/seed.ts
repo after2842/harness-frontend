@@ -38,7 +38,7 @@ export const SEED_BOTS: Bot[] = [
     name: 'Otis',
     role: 'Finance lead',
     job: 'Keeps spending on budget and flags surprises early.',
-    personality: 'Direct',
+    personality: 'Calm',
     look: { shape: 'square', outlined: false },
   },
   {
@@ -47,15 +47,23 @@ export const SEED_BOTS: Bot[] = [
     role: 'Copywriter',
     job: 'Drafts and edits newsletters and posts.',
     personality: 'Playful',
-    look: { shape: 'diamond', outlined: false },
+    look: { shape: 'dome', outlined: false },
   },
   {
     id: 'leo',
     name: 'Leo',
     role: 'Engineer',
     job: 'Reviews technical plans and candidates.',
-    personality: 'Calm',
+    personality: 'Direct',
     look: { shape: 'hex', outlined: true },
+  },
+  {
+    id: 'sam',
+    name: 'Sam',
+    role: 'Researcher',
+    job: 'Looks up facts and compares options before the table commits.',
+    personality: 'Calm',
+    look: { shape: 'diamond', outlined: false },
   },
 ]
 

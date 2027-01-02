@@ -1,17 +1,28 @@
 import { z } from 'zod'
-import type { RoundtableSnapshot } from '@/services/types'
+import type { BotShape, RoundtableSnapshot } from '@/services/types'
 
 const personalitySchema = z.enum(['Warm', 'Direct', 'Calm', 'Playful'])
-const shapeSchema = z.enum([
-  'circle',
-  'triangle',
-  'square',
-  'arch',
-  'pill',
-  'diamond',
-  'hex',
-  'dome',
-])
+const SHAPE_ALIASES: Record<string, BotShape> = {
+  tri: 'triangle',
+  sq: 'square',
+}
+const shapeSchema = z
+  .string()
+  .transform((value) => SHAPE_ALIASES[value] ?? value)
+  .pipe(
+    z.enum([
+      'circle',
+      'triangle',
+      'square',
+      'arch',
+      'pill',
+      'diamond',
+      'hex',
+      'dome',
+      'capsule',
+      'flower',
+    ]),
+  )
 
 const lookSchema = z.object({
   shape: shapeSchema,

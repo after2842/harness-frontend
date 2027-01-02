@@ -22,7 +22,7 @@ export function Menu({ trigger, items, label }: MenuProps) {
         <DropdownMenu.Content
           align="end"
           sideOffset={6}
-          className="z-20 min-w-52 rounded-md border border-line-strong bg-surface p-1.5"
+          className="z-40 min-w-52 rounded-md border border-line-strong bg-surface p-1.5"
         >
           {label ? (
             <DropdownMenu.Label className="px-3 py-2 text-meta text-muted">
@@ -32,7 +32,7 @@ export function Menu({ trigger, items, label }: MenuProps) {
           {items.map((item) => (
             <DropdownMenu.Item
               key={item.id}
-              className="flex min-h-tap cursor-pointer items-center rounded-sm px-3 text-small outline-none data-[highlighted]:bg-fill"
+              className="flex min-h-tap cursor-pointer items-center rounded-md px-3 text-small outline-none data-[highlighted]:bg-fill active:bg-fill-hover focus-visible:-outline-offset-2"
               onSelect={item.onSelect}
             >
               {item.label}

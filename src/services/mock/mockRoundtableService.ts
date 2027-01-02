@@ -31,6 +31,7 @@ import type {
   Table,
   TableId,
 } from '@/services/types'
+import { MAX_BOTS_PER_TABLE } from '@/features/bots/model/constants'
 import { createFreshSnapshot, DEFAULT_NEW_TABLE_BOT_IDS } from './seed'
 import type { SnapshotStorage } from './storage'
 
@@ -286,6 +287,9 @@ export function createMockRoundtableService(
       }
       if (table.botIds.includes(botId)) {
         return table
+      }
+      if (table.botIds.length >= MAX_BOTS_PER_TABLE) {
+        throw new Error(`This table already has ${MAX_BOTS_PER_TABLE} bots.`)
       }
       const conversation = {
         ...table.conversation,

@@ -1,22 +1,24 @@
 import type { BotLook, BotShape } from '@/services/types'
 
+export const BOT_SHAPES: BotShape[] = [
+  'circle',
+  'triangle',
+  'square',
+  'arch',
+  'pill',
+  'diamond',
+  'hex',
+  'dome',
+  'capsule',
+  'flower',
+]
+
 export const BOT_LOOKS: BotLook[] = [
   { shape: 'pill', outlined: true },
-  { shape: 'circle', outlined: false },
-  { shape: 'triangle', outlined: false },
-  { shape: 'square', outlined: false },
-  { shape: 'arch', outlined: false },
-  { shape: 'pill', outlined: false },
-  { shape: 'diamond', outlined: false },
-  { shape: 'hex', outlined: false },
-  { shape: 'dome', outlined: false },
-  { shape: 'circle', outlined: true },
-  { shape: 'triangle', outlined: true },
-  { shape: 'square', outlined: true },
-  { shape: 'arch', outlined: true },
-  { shape: 'diamond', outlined: true },
-  { shape: 'hex', outlined: true },
-  { shape: 'dome', outlined: true },
+  ...BOT_SHAPES.flatMap((shape): BotLook[] => [
+    { shape, outlined: false },
+    { shape, outlined: true },
+  ]).filter((look) => !(look.shape === 'pill' && look.outlined)),
 ]
 
 export function lookKey(look: BotLook): string {

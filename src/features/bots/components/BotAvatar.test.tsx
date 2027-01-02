@@ -15,7 +15,18 @@ describe('BotAvatar', () => {
     expect(container.querySelectorAll('path').length).toBeGreaterThan(1)
   })
 
-  it('uses two dots below 28px', () => {
+  it('renders the new capsule and flower shapes', () => {
+    const { rerender, container } = render(
+      <BotAvatar look={{ shape: 'capsule', outlined: false }} personality="Direct" />,
+    )
+    expect(container.querySelector('path')).toBeTruthy()
+    rerender(
+      <BotAvatar look={{ shape: 'flower', outlined: true }} personality="Calm" />,
+    )
+    expect(container.querySelector('path')).toBeTruthy()
+  })
+
+  it('uses small eyes below 28px', () => {
     const { container } = render(
       <BotAvatar
         look={{ shape: 'circle', outlined: false }}
@@ -23,6 +34,6 @@ describe('BotAvatar', () => {
         size={22}
       />,
     )
-    expect(container.querySelectorAll('circle').length).toBeGreaterThan(1)
+    expect(container.querySelectorAll('path').length).toBeGreaterThan(2)
   })
 })

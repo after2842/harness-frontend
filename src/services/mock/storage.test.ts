@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { STORAGE_KEY } from '@/lib/constants'
+import { createEmptyConversation } from '@/features/conversation/model/conversation'
+import { parseSnapshot } from './snapshotSchema'
 import { createLocalStorage } from './storage'
+import { createSeedSnapshot } from './seed'
 
 describe('snapshot storage', () => {
   it('falls back to a fresh start when saved data is corrupt', () => {
@@ -8,5 +11,51 @@ describe('snapshot storage', () => {
     expect(createLocalStorage().read()).toBeNull()
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ bots: 'nope' }))
     expect(createLocalStorage().read()).toBeNull()
+  })
+
+  it('loads previously stored snapshots that use the original shapes', () => {
+    const conversation = createEmptyConversation(['maya'])
+    const snapshot = {
+      bots: [
+        {
+          id: 'maya',
+          name: 'Maya',
+          role: 'Planner',
+          job: 'Turns big goals into a week-by-week plan.',
+          personality: 'Warm',
+          look: { shape: 'circle', outlined: false },
+        },
+        {
+          id: 'theo',
+          name: 'Theo',
+          role: 'Marketer',
+          job: 'Finds the first customers.',
+          personality: 'Direct',
+          look: { shape: 'tri', outlined: false },
+        },
+      ],
+      tables: [
+        {
+          id: 'table_old',
+          title: 'Old table',
+          prompt: 'Hello',
+          botIds: ['maya'],
+          summary: { shortLine: 'Open', facts: [] },
+          conversation,
+          updatedAt: '2026-03-12T12:00:00.000Z',
+          lastPreview: 'Hello',
+        },
+      ],
+    }
+
+    const parsed = parseSnapshot(snapshot)
+    expect(parsed?.bots[1]?.look.shape).toBe('triangle')
+    expect(parsed?.tables).toHaveLength(1)
+  })
+
+  it('loads the current seed snapshot', () => {
+    expect(parseSnapshot(createSeedSnapshot())?.bots.some((bot) => bot.id === 'sam')).toBe(
+      true,
+    )
   })
 })

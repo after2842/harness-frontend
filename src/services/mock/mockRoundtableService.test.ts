@@ -28,7 +28,10 @@ describe('mock Roundtable service', () => {
       'Otis',
       'Wren',
       'Leo',
+      'Sam',
     ])
+    expect(bots.find((bot) => bot.id === 'otis')?.personality).toBe('Calm')
+    expect(bots.find((bot) => bot.id === 'leo')?.personality).toBe('Direct')
     const launch = await service.getTable('table_launch')
     expect(launch?.conversation.decision?.question).toBe(
       'Which launch page should we plan for?',
@@ -156,6 +159,18 @@ describe('mock Roundtable service', () => {
     })
     const afterUndo = await reloaded.undoDecision('table_launch')
     expect(afterUndo.conversation.decision?.status).toBe('resolved')
+  })
+
+  it('rejects adding a bot once the table is at the seat limit', async () => {
+    const service = createMockRoundtableService({
+      storage: createMemoryStorage(createSeedSnapshot()),
+    })
+    await service.addBot('table_launch', 'otis')
+    await service.addBot('table_launch', 'wren')
+    await service.addBot('table_launch', 'leo')
+    await expect(service.addBot('table_launch', 'sam')).rejects.toThrow(
+      'This table already has 6 bots.',
+    )
   })
 
   it('does not let a removed bot reply', async () => {
