@@ -29,7 +29,7 @@ test('folds a finished discussion and resolves a decision with undo', async ({
 
   await page.getByRole('button', { name: 'Something else' }).click()
   await page.getByRole('textbox', { name: 'Something else' }).fill('Waitlist now, full site by April')
-  await page.getByRole('button', { name: 'Confirm custom answer' }).click()
+  await page.getByRole('button', { name: 'Choose custom answer' }).click()
   await expect(
     page.getByRole('main').getByText('Waitlist now, full site by April'),
   ).toBeVisible()

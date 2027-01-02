@@ -21,11 +21,13 @@ type ComposerProps = {
   onClearAskOnly: () => void
 }
 
-function isTouchDevice(): boolean {
+function isPhoneLike(): boolean {
   if (typeof window === 'undefined') {
     return false
   }
-  return window.matchMedia('(pointer: coarse)').matches
+  // Coarse pointer alone also matches tablets with hardware keyboards.
+  // Treat only coarse + no hover as phone-like, where Enter should add a line.
+  return window.matchMedia('(pointer: coarse) and (hover: none)').matches
 }
 
 export function Composer({
@@ -41,6 +43,15 @@ export function Composer({
 }: ComposerProps) {
   const composingRef = useRef(false)
   const fieldRef = useRef<HTMLTextAreaElement>(null)
+  const compositionClearTimer = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (compositionClearTimer.current !== null) {
+        window.clearTimeout(compositionClearTimer.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     const field = fieldRef.current
@@ -65,10 +76,14 @@ export function Composer({
     if (event.key !== 'Enter' || event.shiftKey) {
       return
     }
-    if (composingRef.current || event.nativeEvent.isComposing) {
+    if (
+      composingRef.current ||
+      event.nativeEvent.isComposing ||
+      event.keyCode === 229
+    ) {
       return
     }
-    if (isTouchDevice()) {
+    if (isPhoneLike()) {
       return
     }
     event.preventDefault()
@@ -115,10 +130,19 @@ export function Composer({
         }}
         onKeyDown={onKeyDown}
         onCompositionStart={() => {
+          if (compositionClearTimer.current !== null) {
+            window.clearTimeout(compositionClearTimer.current)
+            compositionClearTimer.current = null
+          }
           composingRef.current = true
         }}
         onCompositionEnd={() => {
-          composingRef.current = false
+          // Safari fires compositionend before the Enter keydown that confirms
+          // Korean IME input. Keep ignoring Enter until the next tick.
+          compositionClearTimer.current = window.setTimeout(() => {
+            composingRef.current = false
+            compositionClearTimer.current = null
+          }, 0)
         }}
       />
       {showStop ? (

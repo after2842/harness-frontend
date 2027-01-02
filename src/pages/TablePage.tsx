@@ -110,7 +110,7 @@ export function TablePage() {
           </div>
           <div className="flex items-center gap-2">
             <Button
-              aria-label={atLimit ? 'Add a bot' : 'Add a bot'}
+              aria-label="Add a bot"
               aria-disabled={atLimit}
               aria-describedby={atLimit ? limitReasonId : undefined}
               onClick={() => {
@@ -120,8 +120,8 @@ export function TablePage() {
               }}
             >
               <PlusIcon size={16} />
-              <span className="md:hidden">{atLimit ? 'Add' : 'Add'}</span>
-              <span className="hidden md:inline">{atLimit ? 'Add a bot' : 'Add a bot'}</span>
+              <span className="md:hidden">Add</span>
+              <span className="hidden md:inline">Add a bot</span>
             </Button>
             <TableMenu tableId={table.id} title={table.title} />
           </div>

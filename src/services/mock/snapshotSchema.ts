@@ -176,7 +176,7 @@ const conversationSchema = z.object({
     .optional(),
 })
 
-const tableSchema = z.object({
+const storedTableSchema = z.object({
   id: z.string(),
   title: z.string(),
   prompt: z.string(),
@@ -192,10 +192,17 @@ const tableSchema = z.object({
   titleEdited: z.boolean().optional(),
 })
 
+const storedSnapshotSchema = z.object({
+  bots: z.array(botSchema),
+  tables: z.array(storedTableSchema),
+})
+
+const tableSchema = storedTableSchema.omit({ awaitingScenario: true })
+
 export const snapshotSchema = z.object({
   bots: z.array(botSchema),
   tables: z.array(tableSchema),
-})
+}) satisfies z.ZodType<RoundtableSnapshot>
 
 function migrateOption(
   option: Decision['options'][number],
@@ -234,7 +241,7 @@ function migrateTurn(turn: PendingTurn): PendingTurn {
 }
 
 function migrateTable(
-  table: z.infer<typeof tableSchema>,
+  table: z.infer<typeof storedTableSchema>,
 ): RoundtableSnapshot['tables'][number] {
   const { awaitingScenario, ...rest } = table
   let conversation = rest.conversation
@@ -277,7 +284,7 @@ export function migrateSnapshot(
 }
 
 export function parseSnapshot(value: unknown): RoundtableSnapshot | null {
-  const result = snapshotSchema.safeParse(value)
+  const result = storedSnapshotSchema.safeParse(value)
   if (!result.success) {
     return null
   }
