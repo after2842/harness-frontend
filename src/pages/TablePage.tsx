@@ -94,8 +94,8 @@ export function TablePage() {
 
   return (
     <div className="flex h-dvh min-h-0 overflow-hidden">
-      <main className="mx-auto flex h-full min-h-0 w-full min-w-0 max-w-3xl flex-1 flex-col px-4 py-4 pane:px-5 pane:py-6">
-        <div className="grid grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-1 pane:flex pane:items-start pane:justify-between pane:gap-2">
+      <main className="mx-auto flex h-full min-h-0 w-full min-w-0 max-w-3xl flex-1 flex-col px-3 py-4 pane:px-5 pane:py-6">
+        <div className="grid grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 pane:flex pane:items-start pane:justify-between pane:gap-2">
           <Link
             to="/tables"
             aria-label="Back to tables"
