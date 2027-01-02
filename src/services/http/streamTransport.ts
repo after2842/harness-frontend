@@ -23,6 +23,7 @@ type SseMessage = {
 
 export function createSseParser(onMessage: (message: SseMessage) => void) {
   let buffer = ''
+  let lastEventId: string | undefined
 
   const flushBlock = (block: string) => {
     let id: string | undefined
@@ -34,8 +35,11 @@ export function createSseParser(onMessage: (message: SseMessage) => void) {
         data.push(rawLine.slice(5).trimStart())
       }
     }
+    if (id) {
+      lastEventId = id
+    }
     if (data.length > 0) {
-      onMessage({ id, data: data.join('\n') })
+      onMessage({ id: lastEventId, data: data.join('\n') })
     }
   }
 
@@ -48,6 +52,9 @@ export function createSseParser(onMessage: (message: SseMessage) => void) {
         flushBlock(block)
       }
     },
+    lastEventId() {
+      return lastEventId ?? null
+    },
   }
 }
 
@@ -55,6 +62,7 @@ export async function readTableStream(
   request: StreamRequest,
   onEvent: (event: StreamEvent) => void,
   options: StreamTransportOptions = {},
+  onLastEventId?: (id: string) => void,
 ): Promise<void> {
   const baseUrl = options.baseUrl === undefined ? STREAM_BASE_URL : options.baseUrl
   if (!baseUrl) {
@@ -83,6 +91,9 @@ export async function readTableStream(
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
   const parser = createSseParser((message) => {
+    if (message.id) {
+      onLastEventId?.(message.id)
+    }
     try {
       const parsed = parseStreamEvent(JSON.parse(message.data) as unknown)
       if (parsed) {
@@ -101,6 +112,10 @@ export async function readTableStream(
       }
       parser.push(decoder.decode(value, { stream: true }))
     }
+    const trailingId = parser.lastEventId()
+    if (trailingId) {
+      onLastEventId?.(trailingId)
+    }
   } finally {
     reader.releaseLock()
   }
@@ -116,11 +131,11 @@ export async function followTableStream(
     try {
       await readTableStream(
         { ...request, lastEventId },
-        (event) => {
-          lastEventId = event.id
-          onEvent(event)
-        },
+        onEvent,
         options,
+        (id) => {
+          lastEventId = id
+        },
       )
     } catch (error) {
       if (request.signal?.aborted) {

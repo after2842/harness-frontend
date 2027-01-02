@@ -64,6 +64,41 @@ function replacePart(parts: MessagePart[], next: MessagePart): MessagePart[] {
   return parts.map((part, partIndex) => (partIndex === index ? next : part))
 }
 
+function renamePartId(part: MessagePart, fromId: string, toId: string): MessagePart {
+  if (part.type === 'text' && part.id === `${fromId}-text`) {
+    return { ...part, id: `${toId}-text` }
+  }
+  if (part.type === 'reasoning' && part.id === `${fromId}-reasoning`) {
+    return { ...part, id: `${toId}-reasoning` }
+  }
+  return part
+}
+
+function renameMessage(
+  state: StreamTableState,
+  turnId: string,
+  fromId: string,
+  toId: string,
+): void {
+  if (fromId === toId) {
+    return
+  }
+  const message = state.messages[fromId]
+  if (!message) {
+    return
+  }
+  delete state.messages[fromId]
+  state.messages[toId] = {
+    ...message,
+    id: toId,
+    parts: message.parts.map((part) => renamePartId(part, fromId, toId)),
+  }
+  const turn = state.turns[turnId]
+  if (turn) {
+    state.turns[turnId] = { ...turn, messageId: toId }
+  }
+}
+
 export function applyStreamEvent(
   state: StreamTableState,
   event: StreamEvent,
@@ -169,23 +204,29 @@ export function applyStreamEvent(
 
   if (event.type === 'message.delta' || event.type === 'message.done') {
     const turn = next.turns[event.turnId]
-    const messageId =
-      event.type === 'message.done' ? event.messageId : (turn?.messageId ?? `msg_${event.turnId}`)
-    const message = ensureMessage(next, event.turnId, messageId)
+    const boundId = turn?.messageId ?? `msg_${event.turnId}`
+    if (!turn) {
+      next.turns[event.turnId] = {
+        botId: '',
+        messageId: boundId,
+        open: true,
+      }
+    }
+    const message = ensureMessage(next, event.turnId, boundId)
     const text = message.parts.find((part): part is TextPart => part.type === 'text')
     const currentText = text?.text ?? ''
     const updatedText = textPartFor(
-      messageId,
+      boundId,
       event.type === 'message.delta' ? currentText + event.text : currentText,
     )
-    next.messages[messageId] = {
+    next.messages[boundId] = {
       ...message,
-      id: messageId,
+      id: boundId,
       parts: replacePart(message.parts, updatedText),
       done: event.type === 'message.done' ? true : message.done,
     }
-    if (turn) {
-      next.turns[event.turnId] = { ...turn, messageId }
+    if (event.type === 'message.done') {
+      renameMessage(next, event.turnId, boundId, event.messageId)
     }
     return next
   }

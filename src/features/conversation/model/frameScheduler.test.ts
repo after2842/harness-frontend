@@ -15,4 +15,25 @@ describe('createFrameScheduler', () => {
     frames[0]?.()
     expect(flush).toHaveBeenCalledTimes(1)
   })
+
+  it('writes a pending flush immediately', () => {
+    const frames: Array<() => void> = []
+    const cancelled: number[] = []
+    const scheduler = createFrameScheduler(
+      (callback) => {
+        frames.push(callback)
+        return frames.length
+      },
+      (handle) => {
+        cancelled.push(handle)
+      },
+    )
+    const flush = vi.fn()
+    scheduler.schedule(flush)
+    scheduler.flush()
+    expect(flush).toHaveBeenCalledTimes(1)
+    expect(cancelled).toEqual([1])
+    frames[0]?.()
+    expect(flush).toHaveBeenCalledTimes(1)
+  })
 })

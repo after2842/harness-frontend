@@ -71,6 +71,35 @@ describe('table stream transport', () => {
     expect(seen[1]).toBe('evt_1')
   })
 
+  it('reconnects with the SSE id field, not the JSON payload id', async () => {
+    const seen: string[] = []
+    const controller = new AbortController()
+    const events: StreamEvent[] = []
+    const payloadIdEvent: StreamEvent = { ...start, id: 'payload_1' }
+    const frame = `id: sse_frame_9\ndata: ${JSON.stringify(payloadIdEvent)}\n\n`
+    const done = followTableStream(
+      { tableId: 'table_1', signal: controller.signal },
+      (event) => {
+        events.push(event)
+        if (events.length === 2) {
+          controller.abort()
+        }
+      },
+      {
+        baseUrl: 'https://example.test',
+        fetchImpl: async (_url, init) => {
+          const headers = new Headers(init?.headers)
+          seen.push(headers.get('Last-Event-ID') ?? '')
+          return new Response(streamFrom([frame]), { status: 200 })
+        },
+      },
+    )
+    await done
+    expect(events[0]?.id).toBe('payload_1')
+    expect(seen[0]).toBe('')
+    expect(seen[1]).toBe('sse_frame_9')
+  })
+
   it('stops when the request is aborted', async () => {
     const controller = new AbortController()
     const fetchImpl: typeof fetch = async (_url, init) => {

@@ -69,6 +69,25 @@ describe('applyStreamEvent', () => {
     expect(state.turns.t1?.open).toBe(false)
   })
 
+  it('renames the streamed message when message.done uses a different id', () => {
+    let state = createStreamTableState('table_1')
+    state = applyStreamEvent(state, event(1, 'turn.start', { turnId: 't1', botId: 'maya' }))
+    state = applyStreamEvent(
+      state,
+      event(2, 'message.delta', { turnId: 't1', text: 'Plan first.' }),
+    )
+    state = applyStreamEvent(
+      state,
+      event(3, 'message.done', { turnId: 't1', messageId: 'server_msg_9' }),
+    )
+    const messages = Object.values(state.messages)
+    expect(messages).toHaveLength(1)
+    expect(state.messages.msg_t1).toBeUndefined()
+    expect(state.messages.server_msg_9?.done).toBe(true)
+    expect(streamMessageText(state.messages.server_msg_9!)).toBe('Plan first.')
+    expect(state.turns.t1?.messageId).toBe('server_msg_9')
+  })
+
   it('keeps a cut-off turn open until message.done and turn.end arrive', () => {
     let state = createStreamTableState('table_1')
     state = applyStreamEvent(state, event(1, 'turn.start', { turnId: 't1', botId: 'maya' }))

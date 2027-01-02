@@ -1,5 +1,6 @@
 export type FrameScheduler = {
   schedule: (flush: () => void) => void
+  flush: () => void
   cancel: () => void
 }
 
@@ -23,6 +24,15 @@ export function createFrameScheduler(
         pending = null
         next?.()
       })
+    },
+    flush() {
+      if (handle !== null) {
+        cancelFrame(handle)
+      }
+      handle = null
+      const next = pending
+      pending = null
+      next?.()
     },
     cancel() {
       if (handle !== null) {

@@ -7,7 +7,10 @@ import {
   createStreamTableState,
   type StreamTableState,
 } from '@/features/conversation/model/streamReducer'
-import { createFrameScheduler } from '@/features/conversation/model/frameScheduler'
+import {
+  createFrameScheduler,
+  type FrameScheduler,
+} from '@/features/conversation/model/frameScheduler'
 
 export type TableLoadState =
   | { status: 'loading' }
@@ -63,8 +66,17 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback
 }
 
-export function createRoundtableStore(service: RoundtableService) {
+export type RoundtableStoreOptions = {
+  createScheduler?: () => FrameScheduler
+}
+
+export function createRoundtableStore(
+  service: RoundtableService,
+  options: RoundtableStoreOptions = {},
+) {
+  const createScheduler = options.createScheduler ?? createFrameScheduler
   return createStore<RoundtableStore>((set, get) => {
+    const streamSchedulers = new Map<string, FrameScheduler>()
     const rememberTable = (table: Table) => {
       const item = toTableListItem(table)
       const tables = get().tables.some((entry) => entry.id === table.id)
@@ -295,6 +307,7 @@ export function createRoundtableStore(service: RoundtableService) {
       },
 
       async stopConversation(tableId) {
+        streamSchedulers.get(tableId)?.flush()
         await applyTableAction(
           (nextService) => nextService.stopConversation(tableId),
           'Could not stop the bots.',
@@ -344,7 +357,8 @@ export function createRoundtableStore(service: RoundtableService) {
           rememberTable(table)
           listener(table)
         })
-        const scheduler = createFrameScheduler()
+        const scheduler = createScheduler()
+        streamSchedulers.set(tableId, scheduler)
         let streamState = get().streamTables[tableId] ?? createStreamTableState(tableId)
         const stopStream = service.subscribeToStream(tableId, (event) => {
           streamState = applyStreamEvent(streamState, event)
@@ -358,7 +372,8 @@ export function createRoundtableStore(service: RoundtableService) {
           })
         })
         return () => {
-          scheduler.cancel()
+          scheduler.flush()
+          streamSchedulers.delete(tableId)
           stopStream()
           stopTable()
         }
