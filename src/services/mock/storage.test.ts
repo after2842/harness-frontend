@@ -65,4 +65,37 @@ describe('snapshot storage', () => {
     expect(parsed?.tables[0]?.conversation.suggestions).toBeUndefined()
     expect(parsed?.tables).toHaveLength(snapshot.tables.length)
   })
+
+  it('backfills plan metadata on older open newsletter decisions', () => {
+    const snapshot = createSeedSnapshot()
+    const newsletter = snapshot.tables[1]
+    if (!newsletter) {
+      throw new Error('Seed newsletter table missing')
+    }
+    newsletter.conversation = {
+      ...newsletter.conversation,
+      phase: 'awaitingDecision',
+      decision: {
+        id: 'dec_old_newsletter',
+        question: 'How should we grow this month?',
+        status: 'open',
+        options: [
+          {
+            id: 'opt_swaps',
+            title: 'Newsletter swaps',
+            detail: 'free · 2 hours a week',
+            reason: 'Reaches people who already read newsletters.',
+            backerBotIds: ['maya', 'sam'],
+          },
+        ],
+      },
+    }
+    const parsed = parseSnapshot(JSON.parse(JSON.stringify(snapshot)))
+    expect(parsed?.tables[1]?.conversation.decision?.options[0]?.plan?.choiceLabel).toBe(
+      'Newsletter swaps',
+    )
+    expect(parsed?.tables[1]?.conversation.decision?.options[0]?.followUp).toBe(
+      'I’ll draft a short pitch for three newsletters.',
+    )
+  })
 })

@@ -489,6 +489,53 @@ describe('mock Roundtable service', () => {
     }
   })
 
+  it('still shows a newsletter plan for an older saved open decision', async () => {
+    let current = 9_000
+    const snapshot = createSeedSnapshot()
+    const table = snapshot.tables.find((item) => item.id === 'table_launch')
+    if (!table?.conversation.decision) {
+      throw new Error('Seed launch decision missing')
+    }
+    table.title = 'Newsletter growth'
+    table.prompt = 'Help me grow my newsletter'
+    table.botIds = ['wren', 'maya', 'sam']
+    table.summary = {
+      shortLine: '1,000 readers · 1 month',
+      facts: [
+        { label: 'Goal', value: '1,000 readers' },
+        { label: 'Timeframe', value: '1 month' },
+        { label: 'Channel', value: 'Open' },
+      ],
+    }
+    table.conversation = {
+      ...table.conversation,
+      seatedBotIds: ['wren', 'maya', 'sam'],
+      decision: {
+        id: 'dec_old',
+        question: 'How should we grow this month?',
+        status: 'open',
+        options: [
+          {
+            id: 'opt_swaps',
+            title: 'Newsletter swaps',
+            detail: 'free · 2 hours a week',
+            reason: 'Reaches people who already read newsletters.',
+            backerBotIds: ['maya', 'sam'],
+          },
+        ],
+      },
+    }
+    const storage = createMemoryStorage(snapshot)
+    const service = createMockRoundtableService({
+      storage,
+      now: () => current,
+    })
+    await service.chooseDecision('table_launch', 'opt_swaps')
+    current += UNDO_WINDOW_MS
+    const settled = await service.getTable('table_launch')
+    expect(settled?.conversation.decision?.plan?.choiceLabel).toBe('Newsletter swaps')
+  })
+
   it('advances a timed table with the scheduled delays', async () => {
     vi.useFakeTimers()
     const service = createMockRoundtableService({

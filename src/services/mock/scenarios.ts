@@ -472,14 +472,28 @@ export function openingTurnsForScenario(
   ]
 }
 
-export function planForChoice(optionTitle: string): DecisionPlan | null {
+export function metadataForOptionTitle(optionTitle: string): {
+  followUp: string
+  plan?: DecisionPlan
+  factUpdates?: Record<string, string>
+  chosenShortLine?: string
+} | null {
   for (const scenario of Object.values(SCENARIOS)) {
     const option = scenario.options.find((item) => item.title === optionTitle)
-    if (option?.plan) {
-      return structuredClone(option.plan)
+    if (option) {
+      return {
+        followUp: option.followUp,
+        plan: option.plan ? structuredClone(option.plan) : undefined,
+        factUpdates: option.factUpdates,
+        chosenShortLine: option.chosenShortLine,
+      }
     }
   }
   return null
+}
+
+export function planForChoice(optionTitle: string): DecisionPlan | null {
+  return metadataForOptionTitle(optionTitle)?.plan ?? null
 }
 
 export const CUSTOM_FOLLOW_UP = 'Got it. I’ll turn that into a first step.'

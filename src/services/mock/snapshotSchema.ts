@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import type { BotShape, RoundtableSnapshot } from '@/services/types'
+import type { BotShape, Decision, PendingTurn, RoundtableSnapshot } from '@/services/types'
+import { metadataForOptionTitle } from './scenarios'
 
 const personalitySchema = z.enum(['Warm', 'Direct', 'Calm', 'Playful'])
 const SHAPE_ALIASES: Record<string, BotShape> = {
@@ -196,6 +197,42 @@ export const snapshotSchema = z.object({
   tables: z.array(tableSchema),
 })
 
+function migrateOption(
+  option: Decision['options'][number],
+): Decision['options'][number] {
+  const metadata = metadataForOptionTitle(option.title)
+  if (!metadata) {
+    return option
+  }
+  return {
+    ...option,
+    followUp: option.followUp ?? metadata.followUp,
+    ...(option.plan || metadata.plan
+      ? { plan: option.plan ?? metadata.plan }
+      : {}),
+    ...(option.factUpdates || metadata.factUpdates
+      ? { factUpdates: option.factUpdates ?? metadata.factUpdates }
+      : {}),
+    ...(option.chosenShortLine || metadata.chosenShortLine
+      ? { chosenShortLine: option.chosenShortLine ?? metadata.chosenShortLine }
+      : {}),
+  }
+}
+
+function migrateDecision(decision: Decision): Decision {
+  return {
+    ...decision,
+    options: decision.options.map(migrateOption),
+  }
+}
+
+function migrateTurn(turn: PendingTurn): PendingTurn {
+  if (turn.kind !== 'openDecision') {
+    return turn
+  }
+  return { ...turn, decision: migrateDecision(turn.decision) }
+}
+
 function migrateTable(
   table: z.infer<typeof tableSchema>,
 ): RoundtableSnapshot['tables'][number] {
@@ -208,6 +245,14 @@ function migrateTable(
         ? ['Grow my newsletter', 'Make my first hire']
         : [],
     }
+  }
+  conversation = {
+    ...conversation,
+    decision: conversation.decision
+      ? migrateDecision(conversation.decision)
+      : null,
+    pendingTurns: conversation.pendingTurns.map(migrateTurn),
+    pausedTurns: conversation.pausedTurns.map(migrateTurn),
   }
   if (
     conversation.plan &&
@@ -222,13 +267,22 @@ function migrateTable(
   return { ...rest, conversation }
 }
 
+export function migrateSnapshot(
+  snapshot: RoundtableSnapshot,
+): RoundtableSnapshot {
+  return {
+    bots: snapshot.bots,
+    tables: snapshot.tables.map((table) => migrateTable(table)),
+  }
+}
+
 export function parseSnapshot(value: unknown): RoundtableSnapshot | null {
   const result = snapshotSchema.safeParse(value)
   if (!result.success) {
     return null
   }
-  return {
+  return migrateSnapshot({
     bots: result.data.bots,
-    tables: result.data.tables.map(migrateTable),
-  }
+    tables: result.data.tables,
+  })
 }

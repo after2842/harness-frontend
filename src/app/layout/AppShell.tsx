@@ -5,6 +5,8 @@ import { Brand } from './Brand'
 export function AppShell() {
   const location = useLocation()
   const isTablesIndex = location.pathname === '/tables'
+  const isConversation =
+    location.pathname.startsWith('/tables/') && location.pathname !== '/tables/new'
 
   return (
     <div className="grid h-dvh min-h-0 overflow-hidden md:grid-cols-[var(--sidebar-width)_1fr]">
@@ -15,7 +17,9 @@ export function AppShell() {
         className={
           isTablesIndex
             ? 'hidden min-h-0 min-w-0 md:block'
-            : 'block min-h-0 min-w-0 overflow-hidden'
+            : isConversation
+              ? 'block min-h-0 min-w-0 overflow-hidden'
+              : 'block min-h-0 min-w-0 overflow-auto'
         }
       >
         <Outlet />

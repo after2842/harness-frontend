@@ -40,10 +40,13 @@ import {
   FACT_CHIPS,
   FACT_REPLY,
   isFactQuestion,
+  metadataForOptionTitle,
   openingTurnsForScenario,
+  planForChoice,
   scenarioForPrompt,
   titleFromGeneralPrompt,
 } from './scenarios'
+import { migrateSnapshot } from './snapshotSchema'
 import type { SnapshotStorage } from './storage'
 
 export const JOIN_DELAY_MS = 320
@@ -69,7 +72,9 @@ export function createMockRoundtableService(
   const pacing = options.pacing ?? 'instant'
   const instant = pacing === 'instant'
   const storage = options.storage
-  let snapshot = cloneSnapshot(storage?.read() ?? createFreshSnapshot())
+  let snapshot = cloneSnapshot(
+    migrateSnapshot(storage?.read() ?? createFreshSnapshot()),
+  )
   const undoTimers = new Map<TableId, ReturnType<typeof setTimeout>>()
   const pausedUndoMs = new Map<TableId, number>()
   const turnTimers = new Map<TableId, ReturnType<typeof setTimeout>>()
@@ -227,19 +232,33 @@ export function createMockRoundtableService(
     }
 
     const option = chosenOption(table)
+    const metadata = option ? metadataForOptionTitle(option.title) : null
+    const resolvedOption = option
+      ? {
+          ...option,
+          followUp: option.followUp ?? metadata?.followUp,
+          plan: option.plan ?? metadata?.plan,
+          factUpdates: option.factUpdates ?? metadata?.factUpdates,
+          chosenShortLine: option.chosenShortLine ?? metadata?.chosenShortLine,
+        }
+      : undefined
     const choiceLabel =
       decision.choice.kind === 'option'
-        ? (option?.title ?? '')
+        ? (resolvedOption?.title ?? '')
         : decision.choice.text
-    const plan = option?.plan ? structuredClone(option.plan) : null
-    const summary = summaryAfterChoice(table, choiceLabel, option)
+    const plan = resolvedOption?.plan
+      ? structuredClone(resolvedOption.plan)
+      : resolvedOption
+        ? planForChoice(resolvedOption.title)
+        : null
+    const summary = summaryAfterChoice(table, choiceLabel, resolvedOption)
     const seatedFollowUpBot =
-      option?.backerBotIds.find((botId) => table.botIds.includes(botId)) ??
+      resolvedOption?.backerBotIds.find((botId) => table.botIds.includes(botId)) ??
       table.botIds[0]
     const text =
       decision.choice.kind === 'custom'
         ? CUSTOM_FOLLOW_UP
-        : (option?.followUp ?? 'I’ll turn that choice into a first step.')
+        : (resolvedOption?.followUp ?? 'I’ll turn that choice into a first step.')
 
     if (plan) {
       if (decision.plan?.choiceLabel === plan.choiceLabel) {
