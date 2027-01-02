@@ -16,14 +16,14 @@ export function AppShell() {
   }
 
   return (
-    <div className="grid h-dvh min-h-0 overflow-hidden md:grid-cols-[var(--sidebar-width)_1fr]">
-      <div className={isTablesIndex ? 'block min-h-0' : 'hidden min-h-0 md:block'}>
+    <div className="grid h-dvh min-h-0 overflow-hidden pane:grid-cols-[var(--sidebar-width)_1fr]">
+      <div className={isTablesIndex ? 'block min-h-0' : 'hidden min-h-0 pane:block'}>
         <TablesList brand={<Brand />} />
       </div>
       <div
         className={
           isTablesIndex
-            ? 'hidden min-h-0 min-w-0 md:block'
+            ? 'hidden min-h-0 min-w-0 pane:block'
             : isConversation
               ? 'block min-h-0 min-w-0 overflow-hidden'
               : 'block min-h-0 min-w-0 overflow-auto'

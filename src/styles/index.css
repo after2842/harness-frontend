@@ -52,6 +52,7 @@
   --spacing-sidebar: var(--sidebar-width);
   --spacing-panel: var(--panel-width);
   --container-conversation: var(--conversation-width);
+  --breakpoint-pane: 820px;
   --breakpoint-wide: 80rem;
 
   --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -111,6 +112,8 @@
     outline-offset: var(--focus-offset);
   }
 }
+
+@custom-variant short (@media (max-height: 700px));
 
 @utility font-display {
   font-family: var(--font-display);

@@ -28,8 +28,8 @@ export function TablesList({ brand }: TablesListProps) {
   return (
     <aside className="flex h-full min-h-0 flex-col border-r border-line px-3 py-5">
       <div className="mb-3 flex items-center justify-between px-3">
-        {brand ? <div className="hidden md:block">{brand}</div> : null}
-        <h1 className="font-display text-[36px] md:hidden">Tables</h1>
+        {brand ? <div className="hidden pane:block">{brand}</div> : null}
+        <h1 className="font-display text-[36px] pane:hidden">Tables</h1>
         <IconButton
           label={searchOpen ? 'Close search' : 'Search tables'}
           onClick={() => {
@@ -142,7 +142,7 @@ export function TablesList({ brand }: TablesListProps) {
       <div className="px-2 pt-3">
         <Link
           to="/tables/new"
-          className="inline-flex min-h-tap w-full items-center justify-center gap-2 rounded-full border-[1.5px] border-transparent bg-ink px-5 text-small font-medium text-on-ink transition-colors duration-120 ease-soft hover:bg-ink-hover active:bg-ink-pressed md:border-line-strong md:bg-transparent md:text-ink md:hover:border-muted md:hover:bg-fill md:active:border-ink md:active:bg-fill-hover"
+          className="inline-flex min-h-tap w-full items-center justify-center gap-2 rounded-full border-[1.5px] border-transparent bg-ink px-5 text-small font-medium text-on-ink transition-colors duration-120 ease-soft hover:bg-ink-hover active:bg-ink-pressed pane:border-line-strong pane:bg-transparent pane:text-ink pane:hover:border-muted pane:hover:bg-fill pane:active:border-ink pane:active:bg-fill-hover"
         >
           <PlusIcon size={16} />
           New table

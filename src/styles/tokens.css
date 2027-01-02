@@ -37,6 +37,9 @@
   --sidebar-width: 320px;
   --panel-width: 400px;
   --conversation-width: 680px;
+  /* Assumed foldable sizes, not device-confirmed: cover ~466px, open ~890px. */
+  --pane-breakpoint: 820px;
+  --short-height: 700px;
 
   --ink-hover: #3a3a36;
   --ink-pressed: #000000;

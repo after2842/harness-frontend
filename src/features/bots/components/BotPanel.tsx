@@ -96,7 +96,7 @@ export const BotPanel = forwardRef<BotPanelHandle, BotPanelProps>(function BotPa
 
   return (
     <>
-      <aside className="fixed inset-0 z-30 w-screen overflow-y-auto border-l border-line bg-bg p-6 md:static md:w-panel">
+      <aside className="fixed inset-0 z-30 w-screen overflow-y-auto border-l border-line bg-bg p-6 pane:static pane:w-panel">
         {actionError ? (
           <p className="mb-3 text-small" role="alert">
             {actionError}{' '}

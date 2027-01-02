@@ -126,6 +126,56 @@ test('scrolls to Your call when a followed discussion opens a decision', async (
   expect(yourCallBox!.y).toBeLessThan(700)
 })
 
+test('scrolls a sent message into view at 320px while Your call is showing', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 812 })
+  await page.goto('/tables/table_launch')
+  await expect(page.getByRole('main').getByText('Your call')).toBeVisible()
+  await page.getByLabel('Ask the table a question').fill('Can the waitlist stay Friday?')
+  await page.getByRole('button', { name: 'Send' }).click()
+
+  const sent = page.getByRole('main').getByText('Can the waitlist stay Friday?')
+  const reply = page
+    .getByRole('main')
+    .getByRole('paragraph')
+    .filter({ hasText: 'Noted. I’ll keep that in mind as we go.' })
+  await expect(sent).toBeVisible()
+  await expect(reply).toBeVisible()
+
+  const viewport = page.viewportSize()
+  expect(viewport).toBeTruthy()
+  for (const item of [sent, reply]) {
+    const box = await item.boundingBox()
+    expect(box).toBeTruthy()
+    expect(box!.y).toBeGreaterThanOrEqual(0)
+    expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height)
+  }
+})
+
+test('returns to Your call at 320px after send, choose, and undo', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 812 })
+  await page.goto('/tables/table_launch')
+  await expect(page.getByRole('main').getByText('Your call')).toBeVisible()
+  await page.getByLabel('Ask the table a question').fill('Can the waitlist stay Friday?')
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByRole('main').getByText('Can the waitlist stay Friday?')).toBeVisible()
+  await page.getByRole('button', { name: 'Choose One-page waitlist' }).click()
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+
+  const yourCall = page.getByRole('main').getByText('Your call')
+  await expect(yourCall).toBeVisible()
+  const yourCallBox = await yourCall.boundingBox()
+  const seatBox = await page.getByRole('button', { name: 'Maya' }).boundingBox()
+  expect(yourCallBox).toBeTruthy()
+  expect(seatBox).toBeTruthy()
+  expect(yourCallBox!.y).toBeGreaterThan(seatBox!.y + seatBox!.height - 4)
+  expect(yourCallBox!.y).toBeLessThan(700)
+})
+
 test('treats a composer message as chat while a decision is open', async ({
   page,
 }) => {
