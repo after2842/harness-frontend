@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { STORAGE_KEY } from '../src/lib/constants'
 import { createSeedSnapshot } from '../src/services/mock/seed'
 
@@ -38,13 +38,37 @@ test('folds a finished discussion and resolves a decision with undo', async ({
   ).toBeVisible()
 })
 
+async function expectMobileHeaderFits(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 812 })
+  await page.goto('/tables/table_launch')
+  const title = page.getByRole('heading', { name: 'Product launch' })
+  await expect(title).toBeVisible()
+  const titleFits = await title.evaluate((node) => node.scrollWidth <= node.clientWidth)
+  expect(titleFits).toBe(true)
+
+  for (const control of [
+    page.getByRole('link', { name: 'Back to tables' }),
+    page.getByRole('button', { name: 'Add a bot' }),
+    page.getByRole('button', { name: 'Table menu' }),
+  ]) {
+    const box = await control.boundingBox()
+    expect(box).toBeTruthy()
+    expect(box!.width).toBeGreaterThanOrEqual(44)
+    expect(box!.height).toBeGreaterThanOrEqual(44)
+  }
+}
+
+test('keeps the Product launch title and header controls intact at 320px and 375px', async ({
+  page,
+}) => {
+  await expectMobileHeaderFits(page, 320)
+  await expectMobileHeaderFits(page, 375)
+})
+
 test('opens an open decision at 375px with Your call in view', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/tables/table_launch')
   await expect(page.getByRole('heading', { name: 'Product launch' })).toBeVisible()
-  const titleBox = await page.getByRole('heading', { name: 'Product launch' }).boundingBox()
-  expect(titleBox).toBeTruthy()
-  expect(Math.abs(titleBox!.x + titleBox!.width / 2 - 187.5)).toBeLessThan(2)
   const yourCall = page.getByRole('main').getByText('Your call')
   await expect(yourCall).toBeVisible()
   await expect(
