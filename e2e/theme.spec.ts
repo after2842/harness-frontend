@@ -42,7 +42,7 @@ test('defaults to the system theme', async ({ page }) => {
 
 for (const theme of ['light', 'dark'] as const) {
   for (const viewport of VIEWPORTS) {
-    test(`captures ${theme} screens at ${viewport.name}px`, async ({ page }) => {
+    test(`captures ${theme} screens at ${viewport.name}px`, async ({ page }, testInfo) => {
       await useTheme(page, theme)
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
 
@@ -51,20 +51,20 @@ for (const theme of ['light', 'dark'] as const) {
         page.getByRole('heading', { name: 'What do you need help with?' }),
       ).toBeVisible()
       await page.screenshot({
-        path: `/opt/cursor/artifacts/theme_${theme}_first_run_${viewport.name}.png`,
+        path: testInfo.outputPath(`theme_${theme}_first_run_${viewport.name}.png`),
       })
 
       await seedTables(page)
       await page.goto('/tables')
       await expect(page.getByRole('navigation', { name: 'Tables' })).toBeVisible()
       await page.screenshot({
-        path: `/opt/cursor/artifacts/theme_${theme}_tables_${viewport.name}.png`,
+        path: testInfo.outputPath(`theme_${theme}_tables_${viewport.name}.png`),
       })
 
       await page.goto('/tables/table_launch')
       await expect(page.getByRole('main').getByText('Your call')).toBeVisible()
       await page.screenshot({
-        path: `/opt/cursor/artifacts/theme_${theme}_conversation_${viewport.name}.png`,
+        path: testInfo.outputPath(`theme_${theme}_conversation_${viewport.name}.png`),
       })
     })
   }
