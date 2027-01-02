@@ -1,3 +1,4 @@
+import type { StreamEvent } from './contracts/streamEvents'
 import type {
   AskOnlyBotInput,
   Bot,
@@ -46,4 +47,5 @@ export type RoundtableService = {
   resumeDecisionUndo(tableId: TableId): Promise<Table>
 
   subscribeToTable(tableId: TableId, listener: (table: Table) => void): () => void
+  subscribeToStream(tableId: TableId, listener: (event: StreamEvent) => void): () => void
 }

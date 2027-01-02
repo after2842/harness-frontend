@@ -2,6 +2,15 @@ import { createContext } from 'react'
 import { createStore } from 'zustand/vanilla'
 import type { Bot, BotDraft, RoundtableService, Table, TableListItem } from '@/services'
 import { toTableListItem } from '@/features/tables/model/tables'
+import {
+  applyStreamEvent,
+  createStreamTableState,
+  type StreamTableState,
+} from '@/features/conversation/model/streamReducer'
+import {
+  createFrameScheduler,
+  type FrameScheduler,
+} from '@/features/conversation/model/frameScheduler'
 
 export type TableLoadState =
   | { status: 'loading' }
@@ -18,6 +27,7 @@ export type RoundtableStore = {
   actionError: string | null
   tableLoads: Record<string, TableLoadState>
   currentTableId: string | null
+  streamTables: Record<string, StreamTableState>
   clearActionError: () => void
   loadCatalog: () => Promise<void>
   loadTable: (tableId: string) => Promise<void>
@@ -56,8 +66,17 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback
 }
 
-export function createRoundtableStore(service: RoundtableService) {
+export type RoundtableStoreOptions = {
+  createScheduler?: () => FrameScheduler
+}
+
+export function createRoundtableStore(
+  service: RoundtableService,
+  options: RoundtableStoreOptions = {},
+) {
+  const createScheduler = options.createScheduler ?? createFrameScheduler
   return createStore<RoundtableStore>((set, get) => {
+    const streamSchedulers = new Map<string, FrameScheduler>()
     const rememberTable = (table: Table) => {
       const item = toTableListItem(table)
       const tables = get().tables.some((entry) => entry.id === table.id)
@@ -96,6 +115,7 @@ export function createRoundtableStore(service: RoundtableService) {
       actionError: null,
       tableLoads: {},
       currentTableId: null,
+      streamTables: {},
 
       clearActionError() {
         set({ actionError: null })
@@ -287,6 +307,7 @@ export function createRoundtableStore(service: RoundtableService) {
       },
 
       async stopConversation(tableId) {
+        streamSchedulers.get(tableId)?.flush()
         await applyTableAction(
           (nextService) => nextService.stopConversation(tableId),
           'Could not stop the bots.',
@@ -332,10 +353,30 @@ export function createRoundtableStore(service: RoundtableService) {
       },
 
       subscribeToTable(tableId, listener) {
-        return service.subscribeToTable(tableId, (table) => {
+        const stopTable = service.subscribeToTable(tableId, (table) => {
           rememberTable(table)
           listener(table)
         })
+        const scheduler = createScheduler()
+        streamSchedulers.set(tableId, scheduler)
+        let streamState = get().streamTables[tableId] ?? createStreamTableState(tableId)
+        const stopStream = service.subscribeToStream(tableId, (event) => {
+          streamState = applyStreamEvent(streamState, event)
+          scheduler.schedule(() => {
+            set({
+              streamTables: {
+                ...get().streamTables,
+                [tableId]: streamState,
+              },
+            })
+          })
+        })
+        return () => {
+          scheduler.flush()
+          streamSchedulers.delete(tableId)
+          stopStream()
+          stopTable()
+        }
       },
     }
   })

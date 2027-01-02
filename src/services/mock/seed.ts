@@ -1,4 +1,5 @@
 import { createEmptyConversation } from '@/features/conversation/model/conversation'
+import { withBotMessageParts } from '@/features/conversation/model/messageParts'
 import type {
   Bot,
   ConversationState,
@@ -150,6 +151,7 @@ function conversationWithDecision(
           kind: 'bot',
           botId: introBotId,
           text: intro,
+          parts: [{ type: 'text', id: `msg_${decision.id}_intro-text`, text: intro }],
           createdAt,
         },
       },
@@ -180,6 +182,7 @@ function simpleConversation(
           kind: 'bot',
           botId: lastBotId,
           text: lastText,
+          parts: [{ type: 'text', id: `msg_${lastBotId}_last-text`, text: lastText }],
           createdAt,
         },
       },
@@ -297,7 +300,17 @@ export function createSeedSnapshot(now = new Date()): RoundtableSnapshot {
 
   return {
     bots: SEED_BOTS.map((bot) => ({ ...bot, look: { ...bot.look } })),
-    tables: [launch, newsletter, hiring, budget],
+    tables: [launch, newsletter, hiring, budget].map((table) => ({
+      ...table,
+      conversation: {
+        ...table.conversation,
+        timeline: table.conversation.timeline.map((entry) =>
+          entry.kind === 'message' && entry.message.kind === 'bot'
+            ? { ...entry, message: withBotMessageParts(entry.message) }
+            : entry,
+        ),
+      },
+    })),
   }
 }
 

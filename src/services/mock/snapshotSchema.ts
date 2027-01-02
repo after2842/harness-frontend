@@ -1,6 +1,13 @@
 import { z } from 'zod'
-import type { BotShape, Decision, PendingTurn, RoundtableSnapshot } from '@/services/types'
+import type {
+  BotShape,
+  ConversationState,
+  Decision,
+  PendingTurn,
+  RoundtableSnapshot,
+} from '@/services/types'
 import { metadataForOptionTitle } from './scenarios'
+import { withBotMessageParts } from '@/features/conversation/model/messageParts'
 
 const personalitySchema = z.enum(['Warm', 'Direct', 'Calm', 'Playful'])
 const SHAPE_ALIASES: Record<string, BotShape> = {
@@ -53,6 +60,31 @@ const messageSchema = z.discriminatedUnion('kind', [
     botId: z.string(),
     text: z.string(),
     createdAt: z.string(),
+    parts: z
+      .array(
+        z.discriminatedUnion('type', [
+          z.object({ type: z.literal('text'), id: z.string(), text: z.string() }),
+          z.object({
+            type: z.literal('reasoning'),
+            id: z.string(),
+            text: z.string(),
+            durationMs: z.number().optional(),
+            done: z.boolean(),
+          }),
+          z.object({
+            type: z.literal('tool'),
+            id: z.string(),
+            callId: z.string(),
+            name: z.string(),
+            label: z.string(),
+            args: z.string(),
+            summary: z.string().optional(),
+            ok: z.boolean().optional(),
+            errorMessage: z.string().optional(),
+          }),
+        ]),
+      )
+      .optional(),
   }),
   z.object({
     id: z.string(),
@@ -202,7 +234,7 @@ const tableSchema = storedTableSchema.omit({ awaitingScenario: true })
 export const snapshotSchema = z.object({
   bots: z.array(botSchema),
   tables: z.array(tableSchema),
-}) satisfies z.ZodType<RoundtableSnapshot>
+})
 
 function migrateOption(
   option: Decision['options'][number],
@@ -253,8 +285,14 @@ function migrateTable(
         : [],
     }
   }
+  const timeline = conversation.timeline.map((entry) =>
+    entry.kind === 'message' && entry.message.kind === 'bot'
+      ? { ...entry, message: withBotMessageParts(entry.message) }
+      : entry,
+  ) as ConversationState['timeline']
   conversation = {
     ...conversation,
+    timeline,
     decision: conversation.decision
       ? migrateDecision(conversation.decision)
       : null,
@@ -271,11 +309,11 @@ function migrateTable(
       decision: { ...conversation.decision, plan: conversation.plan },
     }
   }
-  return { ...rest, conversation }
+  return { ...rest, conversation: conversation as ConversationState }
 }
 
 export function migrateSnapshot(
-  snapshot: RoundtableSnapshot,
+  snapshot: z.infer<typeof storedSnapshotSchema>,
 ): RoundtableSnapshot {
   return {
     bots: snapshot.bots,
@@ -288,8 +326,5 @@ export function parseSnapshot(value: unknown): RoundtableSnapshot | null {
   if (!result.success) {
     return null
   }
-  return migrateSnapshot({
-    bots: result.data.bots,
-    tables: result.data.tables,
-  })
+  return migrateSnapshot(result.data)
 }

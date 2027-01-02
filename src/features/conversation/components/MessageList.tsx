@@ -3,6 +3,7 @@ import { BotAvatar } from '@/features/bots'
 import { Chip } from '@/components/ui'
 import { DecisionBlock } from '@/features/decisions'
 import { BotLine, DiscussionBlock } from './DiscussionBlock'
+import { botMessageText } from '../model/messageParts'
 import type { Bot, ConversationState, Table, TimelineEntry } from '@/services/types'
 
 function existingBotMessageIds(timeline: TimelineEntry[]): Set<string> {
@@ -150,7 +151,7 @@ export function MessageList({
     ) {
       announcedIds.current.add(latestBot.message.id)
       const bot = botById.get(latestBot.message.botId)
-      setAnnouncement(`${bot?.name ?? 'Bot'}: ${latestBot.message.text}`)
+      setAnnouncement(`${bot?.name ?? 'Bot'}: ${botMessageText(latestBot.message)}`)
     }
   }, [botById, conversation.timeline])
 
@@ -234,7 +235,7 @@ export function MessageList({
             )
           }
           const bot = botById.get(message.botId)
-          return <BotLine key={message.id} bot={bot} text={message.text} />
+          return <BotLine key={message.id} bot={bot} text={botMessageText(message)} />
         }
 
         if (entry.kind === 'discussion') {
