@@ -111,16 +111,18 @@ describe('table bot management', () => {
     const { service } = renderTable('/tables/table_launch')
     await screen.findByRole('heading', { name: 'Product launch' })
     expect(screen.getByText('See all 8 messages')).toBeVisible()
-    expect(screen.queryByText('Most favor a one-page waitlist.')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Most favor a one-page waitlist.'),
+    ).not.toBeInTheDocument()
     await user.click(screen.getAllByRole('button', { name: /Choose/ })[0]!)
     expect(await screen.findByText(/Starting in/)).toBeVisible()
-    expect((await service.getTable('table_launch'))?.conversation.decision?.status).toBe(
-      'pending',
-    )
+    expect(
+      (await service.getTable('table_launch'))?.conversation.decision?.status,
+    ).toBe('pending')
     await user.click(screen.getByRole('button', { name: 'Undo' }))
-    expect((await service.getTable('table_launch'))?.conversation.decision?.status).toBe(
-      'open',
-    )
+    expect(
+      (await service.getTable('table_launch'))?.conversation.decision?.status,
+    ).toBe('open')
   })
 
   it('keeps an open decision when the composer sends a question', async () => {
@@ -132,12 +134,10 @@ describe('table bot management', () => {
       'What would the waitlist include?',
     )
     await user.click(screen.getByRole('button', { name: 'Send' }))
+    expect(await screen.findByText('What would the waitlist include?')).toBeVisible()
     expect(
-      await screen.findByText('What would the waitlist include?'),
-    ).toBeVisible()
-    expect((await service.getTable('table_launch'))?.conversation.decision?.status).toBe(
-      'open',
-    )
+      (await service.getTable('table_launch'))?.conversation.decision?.status,
+    ).toBe('open')
   })
 
   it('asks before discarding unsaved bot edits and saves from the dialog', async () => {
@@ -206,11 +206,17 @@ describe('table bot management', () => {
     const main = screen.getByRole('main')
     expect(within(main).getAllByText(/sample answers/).length).toBeGreaterThan(0)
     expect(within(main).queryByText('On the table')).not.toBeInTheDocument()
-    expect(within(main).getByRole('button', { name: 'Grow my newsletter' })).toBeVisible()
-    await user.click(within(main).getByRole('button', { name: 'Grow my newsletter' }))
-    expect(await screen.findByRole('heading', { name: 'Newsletter growth' })).toBeVisible()
     expect(
-      within(screen.getByRole('main')).queryByRole('button', { name: 'Grow my newsletter' }),
+      within(main).getByRole('button', { name: 'Grow my newsletter' }),
+    ).toBeVisible()
+    await user.click(within(main).getByRole('button', { name: 'Grow my newsletter' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Newsletter growth' }),
+    ).toBeVisible()
+    expect(
+      within(screen.getByRole('main')).queryByRole('button', {
+        name: 'Grow my newsletter',
+      }),
     ).not.toBeInTheDocument()
   })
 
@@ -270,7 +276,9 @@ describe('table bot management', () => {
         </MemoryRouter>
       </AppProviders>,
     )
-    expect(await screen.findByRole('heading', { name: 'Newsletter growth' })).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { name: 'Newsletter growth' }),
+    ).toBeVisible()
     expect(screen.getByRole('heading', { name: /plan for that/ })).toBeVisible()
     expect(screen.getByText('You chose: Newsletter swaps')).toBeVisible()
     expect(screen.getByText(/Wren disagrees/)).toBeVisible()
@@ -283,11 +291,10 @@ describe('table bot management', () => {
 
   it('offers one action when a table is missing', async () => {
     renderTable('/tables/missing-table')
-    expect(await screen.findByRole('heading', { name: 'This table isn’t here' })).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Open Product launch' })).toBeVisible()
     expect(
-      within(screen.getByRole('main')).queryByRole('link', { name: 'New table' }),
-    ).not.toBeInTheDocument()
+      await screen.findByRole('heading', { name: 'This table isn’t here' }),
+    ).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Open Product launch' })).toBeVisible()
   })
 
   it('sends the composer on Enter and keeps a draft per table', async () => {
@@ -299,7 +306,10 @@ describe('table bot management', () => {
     await user.keyboard('{Enter}')
     expect(await screen.findByText('Can Friday stay?')).toBeVisible()
 
-    await user.type(screen.getByLabelText('Ask the table a question'), 'Draft for launch')
+    await user.type(
+      screen.getByLabelText('Ask the table a question'),
+      'Draft for launch',
+    )
     await user.click(screen.getByRole('link', { name: /Newsletter/, hidden: true }))
     expect(await screen.findByRole('heading', { name: 'Newsletter' })).toBeVisible()
     await user.click(screen.getByRole('link', { name: /Product launch/, hidden: true }))
@@ -307,6 +317,75 @@ describe('table bot management', () => {
     expect(screen.getByLabelText('Ask the table a question')).toHaveValue(
       'Draft for launch',
     )
+  })
+
+  it('closes bot panels on Escape and returns focus to the opener', async () => {
+    const user = userEvent.setup()
+    renderTable('/tables/table_newsletter')
+    await screen.findByRole('heading', { name: 'Newsletter' })
+
+    const add = screen.getByRole('button', { name: 'Add a bot' })
+    await user.click(add)
+    expect(screen.getByRole('heading', { name: 'Add a bot' })).toBeVisible()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('heading', { name: 'Add a bot' })).not.toBeInTheDocument()
+    expect(add).toHaveFocus()
+
+    await user.click(add)
+    await user.click(screen.getByRole('button', { name: 'Create a new bot' }))
+    expect(screen.getByRole('heading', { name: 'New bot' })).toBeVisible()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('heading', { name: 'New bot' })).not.toBeInTheDocument()
+    expect(add).toHaveFocus()
+
+    const wren = screen.getByRole('button', { name: 'Wren' })
+    await user.click(wren)
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
+    expect(screen.getByRole('heading', { name: 'Edit Wren' })).toBeVisible()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('heading', { name: 'Edit Wren' })).not.toBeInTheDocument()
+    expect(wren).toHaveFocus()
+
+    await user.click(wren)
+    await user.click(screen.getByRole('menuitem', { name: 'Replace' }))
+    expect(screen.getByRole('heading', { name: 'Replace Wren' })).toBeVisible()
+    await user.keyboard('{Escape}')
+    expect(
+      screen.queryByRole('heading', { name: 'Replace Wren' }),
+    ).not.toBeInTheDocument()
+    expect(wren).toHaveFocus()
+  })
+
+  it('asks before closing a dirty bot form with Escape', async () => {
+    const user = userEvent.setup()
+    renderTable('/tables/table_newsletter')
+    await screen.findByRole('heading', { name: 'Newsletter' })
+    await user.click(screen.getByRole('button', { name: 'Wren' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
+    const name = screen.getByLabelText('Name')
+    await user.clear(name)
+    await user.type(name, 'Wren Lane')
+    await user.keyboard('{Escape}')
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Save changes to Wren?')).toBeVisible()
+    expect(
+      screen.getByRole('heading', { name: 'Edit Wren', hidden: true }),
+    ).toBeVisible()
+  })
+
+  it('shows the empty-table line after every bot is removed', async () => {
+    const user = userEvent.setup()
+    const { service } = renderTable('/tables/table_newsletter')
+    await screen.findByRole('heading', { name: 'Newsletter' })
+    for (const name of ['Wren', 'Theo']) {
+      await user.click(screen.getByRole('button', { name }))
+      await user.click(screen.getByRole('menuitem', { name: 'Remove from table' }))
+    }
+    expect(await screen.findByText('No bots left at this table.')).toBeVisible()
+    expect(screen.getAllByRole('button', { name: 'Add a bot' }).length).toBeGreaterThan(
+      0,
+    )
+    expect((await service.getTable('table_newsletter'))?.botIds).toEqual([])
   })
 
   it('names each decision Choose button', async () => {

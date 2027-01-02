@@ -285,9 +285,9 @@ describe('mock Roundtable service', () => {
       storage,
       now: () => current,
     })
-    expect((await reloaded.getTable(table.id))?.conversation.decision?.plan?.leftOut).toBe(
-      'paid referral rewards',
-    )
+    expect(
+      (await reloaded.getTable(table.id))?.conversation.decision?.plan?.leftOut,
+    ).toBe('paid referral rewards')
   })
 
   it('keeps the launch follow-up and the custom one-line reply', async () => {
@@ -309,7 +309,10 @@ describe('mock Roundtable service', () => {
     const customTable = await service.createTable({
       prompt: 'Help me grow my newsletter',
     })
-    await service.customAnswerDecision(customTable.id, 'Ask readers to forward one issue')
+    await service.customAnswerDecision(
+      customTable.id,
+      'Ask readers to forward one issue',
+    )
     current += UNDO_WINDOW_MS
     const custom = await service.getTable(customTable.id)
     expect(custom?.conversation.decision?.plan).toBeFalsy()
@@ -466,9 +469,11 @@ describe('mock Roundtable service', () => {
       text: 'Grow my newsletter',
     })
     expect(started.botIds).toEqual(expect.arrayContaining(['sam', 'theo']))
-    expect(started.conversation.pendingTurns.some((turn) => turn.kind === 'join' && turn.botId === 'sam')).toBe(
-      false,
-    )
+    expect(
+      started.conversation.pendingTurns.some(
+        (turn) => turn.kind === 'join' && turn.botId === 'sam',
+      ),
+    ).toBe(false)
   })
 
   it('lets a remaining bot answer a fact question after Sam is removed', async () => {
@@ -534,6 +539,40 @@ describe('mock Roundtable service', () => {
     current += UNDO_WINDOW_MS
     const settled = await service.getTable('table_launch')
     expect(settled?.conversation.decision?.plan?.choiceLabel).toBe('Newsletter swaps')
+  })
+
+  it('stops a live discussion when every bot is removed', async () => {
+    vi.useFakeTimers()
+    const service = createMockRoundtableService({
+      storage: createMemoryStorage(createSeedSnapshot()),
+      pacing: 'timed',
+    })
+    const table = await service.createTable({
+      prompt: 'We launch in 6 weeks with $2,000. Where do I start?',
+    })
+    await vi.advanceTimersByTimeAsync(JOIN_DELAY_MS * 4 + LINE_DELAY_MS)
+    const discussing = await service.getTable(table.id)
+    expect(discussing?.conversation.phase).toBe('discussing')
+    expect(discussing?.botIds.length).toBeGreaterThan(0)
+
+    for (const botId of discussing?.botIds ?? []) {
+      await service.removeBot(table.id, botId)
+    }
+    const stopped = await service.getTable(table.id)
+    expect(stopped?.botIds).toEqual([])
+    expect(stopped?.conversation.phase).toBe('stopped')
+    expect(stopped?.conversation.decision).toBeNull()
+    expect(stopped?.conversation.timeline).toEqual(discussing?.conversation.timeline)
+
+    await vi.advanceTimersByTimeAsync(LINE_DELAY_MS * 12)
+    const later = await service.getTable(table.id)
+    expect(later?.conversation.phase).toBe('stopped')
+    expect(later?.conversation.decision).toBeNull()
+
+    await service.addBot(table.id, discussing!.botIds[0]!)
+    const resumed = await service.resumeConversation(table.id)
+    expect(resumed.conversation.phase).not.toBe('stopped')
+    vi.useRealTimers()
   })
 
   it('advances a timed table with the scheduled delays', async () => {

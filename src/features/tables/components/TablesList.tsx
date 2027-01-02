@@ -61,7 +61,7 @@ export function TablesList({ brand }: TablesListProps) {
               }
             }}
             placeholder="Search tables"
-            className="min-h-tap w-full rounded-full border border-line-strong bg-surface px-4 text-small outline-none hover:border-muted focus:border-ink focus:shadow-[inset_0_0_0_1px_var(--ink)]"
+            className="min-h-tap w-full rounded-full border border-line-strong bg-surface px-4 text-small outline-none placeholder:text-muted hover:border-muted focus:border-ink focus:shadow-[inset_0_0_0_1px_var(--ink)]"
           />
         </label>
       ) : null}

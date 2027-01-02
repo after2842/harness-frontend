@@ -408,7 +408,9 @@ export function createMockRoundtableService(
         : (scenario?.title ?? titleFromGeneralPrompt(prompt)),
       prompt,
       botIds: conversation.seatedBotIds,
-      summary: fact ? { shortLine: '', facts: [] } : (scenario?.summary ?? { shortLine: '', facts: [] }),
+      summary: fact
+        ? { shortLine: '', facts: [] }
+        : (scenario?.summary ?? { shortLine: '', facts: [] }),
       conversation,
       updatedAt: isoNow(),
       lastPreview: prompt,
@@ -475,9 +477,10 @@ export function createMockRoundtableService(
     conversation = {
       ...conversation,
       botsArrived: kept.length > 0,
-      phase: kept.length > 0 && joinTurns.every((turn) => turn.kind !== 'join')
-        ? 'discussing'
-        : 'joining',
+      phase:
+        kept.length > 0 && joinTurns.every((turn) => turn.kind !== 'join')
+          ? 'discussing'
+          : 'joining',
       timeline,
       pendingTurns: joinTurns,
       suggestions: undefined,
@@ -590,6 +593,13 @@ export function createMockRoundtableService(
       const conversation = removeBotFromConversation(table.conversation, botId)
       const next = withConversation(table, conversation)
       replaceTable(next)
+      if (next.conversation.phase === 'stopped') {
+        const timer = turnTimers.get(tableId)
+        if (timer) {
+          clearTimeout(timer)
+          turnTimers.delete(tableId)
+        }
+      }
       return next
     },
 

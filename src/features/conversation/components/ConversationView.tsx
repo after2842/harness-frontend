@@ -35,10 +35,7 @@ export function ConversationView({
   onClearAskOnly,
 }: ConversationViewProps) {
   const conversation = table.conversation
-  const botById = useMemo(
-    () => new Map(bots.map((bot) => [bot.id, bot])),
-    [bots],
-  )
+  const botById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot])), [bots])
   const [draft, setDraft] = useState(() => readComposerDraft(table.id))
   const [customOpen, setCustomOpen] = useState(false)
   const [customText, setCustomText] = useState('')
@@ -47,8 +44,7 @@ export function ConversationView({
   const asked = conversation.askOnlyBotId
     ? botById.get(conversation.askOnlyBotId)
     : undefined
-  const showStop =
-    canStopConversation(conversation) && draft.trim().length === 0
+  const showStop = canStopConversation(conversation) && draft.trim().length === 0
   const pending = conversation.decision?.status === 'pending'
   const composerPlaceholder = asked
     ? `Ask ${asked.name}`
@@ -83,7 +79,7 @@ export function ConversationView({
         />
       ) : null}
 
-      {conversation.phase === 'stopped' ? (
+      {conversation.phase === 'stopped' && conversation.seatedBotIds.length > 0 ? (
         <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-line px-3 py-2">
           <p className="text-small text-muted">Jump in, or let the bots finish.</p>
           <Button onClick={onResume}>

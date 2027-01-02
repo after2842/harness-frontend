@@ -114,7 +114,7 @@ export function PromptComposer({
             rows={2}
             placeholder="e.g. We launch in 6 weeks with $2,000. Where do I start?"
             className={cn(
-              'w-full resize-none bg-transparent text-center text-[18px] leading-[25px] outline-none',
+              'w-full resize-none bg-transparent text-center text-[18px] leading-[25px] outline-none placeholder:text-muted',
               long ? 'text-left' : null,
             )}
             onChange={(event) => setPrompt(event.target.value)}

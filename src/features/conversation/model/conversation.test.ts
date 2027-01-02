@@ -222,6 +222,30 @@ describe('conversation state machine', () => {
     )
   })
 
+  it('stops a live discussion when the last bot is removed', () => {
+    const start = discussingState()
+    const empty = ['maya', 'theo', 'iris'].reduce(
+      (state, botId) => removeBotFromConversation(state, botId),
+      start,
+    )
+    expect(empty.phase).toBe('stopped')
+    expect(empty.pendingTurns).toEqual([])
+    expect(empty.pausedTurns.some((turn) => turn.kind === 'openDecision')).toBe(false)
+    expect(empty.discussions.disc_live?.status).toBe('complete')
+    expect(empty.stoppedDiscussionId).toBe('disc_live')
+
+    const advanced = runPendingTurns(empty, NOW)
+    expect(advanced.phase).toBe('stopped')
+    expect(advanced.decision).toBeNull()
+
+    const withBot = {
+      ...empty,
+      seatedBotIds: ['maya'],
+    }
+    const resumed = runPendingTurns(resumeConversation(withBot), NOW)
+    expect(resumed.phase).not.toBe('stopped')
+  })
+
   it('reopens a decision during the undo window', () => {
     const state: ConversationState = {
       ...createEmptyConversation(['maya']),

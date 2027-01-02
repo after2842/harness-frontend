@@ -10,6 +10,7 @@ type DialogProps = {
   children?: ReactNode
   footer?: ReactNode
   initialFocusRef?: RefObject<HTMLElement | null>
+  returnFocusRef?: RefObject<HTMLElement | null>
 }
 
 export function Dialog({
@@ -20,6 +21,7 @@ export function Dialog({
   children,
   footer,
   initialFocusRef,
+  returnFocusRef,
 }: DialogProps) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -35,6 +37,14 @@ export function Dialog({
             }
             event.preventDefault()
             initialFocusRef.current.focus()
+          }}
+          onCloseAutoFocus={(event) => {
+            const target = returnFocusRef?.current
+            if (!target?.isConnected) {
+              return
+            }
+            event.preventDefault()
+            target.focus()
           }}
         >
           <DialogPrimitive.Title className="font-display text-title">
