@@ -1,5 +1,6 @@
 import {
   advanceConversation,
+  appendStoppedBotTurn,
   chooseOpenDecision,
   createEmptyConversation,
   interject,
@@ -9,6 +10,7 @@ import {
   runPendingTurns,
   setAskOnlyBot,
   stopConversation,
+  type BotTurnCommit,
   tickUndoWindow,
   undoOpenDecision,
 } from '@/features/conversation/model/conversation'
@@ -28,6 +30,7 @@ import type {
   BotDraft,
   ConversationState,
   DecisionOption,
+  MessagePart,
   PendingTurn,
   RoundtableSnapshot,
   Table,
@@ -48,12 +51,13 @@ import {
   titleFromGeneralPrompt,
 } from './scenarios'
 import { migrateSnapshot } from './snapshotSchema'
-import { withBotMessageParts } from '@/features/conversation/model/messageParts'
+import { textPartFor, withBotMessageParts } from '@/features/conversation/model/messageParts'
 import type { SnapshotStorage } from './storage'
 
 export const JOIN_DELAY_MS = 320
 export const LINE_DELAY_MS = 3_000
 export const TURN_DELAY_MS = 700
+export const STREAM_STEP_MS = 450
 
 export type MockPacing = 'instant' | 'timed'
 
@@ -84,6 +88,17 @@ export function createMockRoundtableService(
   const streamListeners = new Map<TableId, Set<(event: StreamEvent) => void>>()
   const streamAborts = new Map<TableId, AbortController>()
   const streamSeq = new Map<TableId, number>()
+  const activeStreams = new Map<
+    TableId,
+    {
+      botId: string
+      messageId: string
+      turnId: string
+      parts: MessagePart[]
+      text: string
+      startedAt: number
+    }
+  >()
   let replyIndex = 0
 
   const persist = () => {
@@ -226,15 +241,40 @@ export function createMockRoundtableService(
     tableId: TableId,
     botId: string,
     text: string,
+    kind: 'botMessage' | 'reply',
     signal: AbortSignal,
-  ) => {
+  ): Promise<BotTurnCommit> => {
     const turnId = createId('turn')
     const messageId = createId('msg')
+    const startedAt = now()
+    const parts: MessagePart[] = [
+      {
+        type: 'reasoning',
+        id: `${messageId}-reasoning`,
+        text: '',
+        done: false,
+      },
+      textPartFor(messageId, ''),
+    ]
+    activeStreams.set(tableId, {
+      botId,
+      messageId,
+      turnId,
+      parts,
+      text: '',
+      startedAt,
+    })
     const envelope = () => ({
       id: createId('evt'),
       seq: nextSeq(tableId),
       tableId,
     })
+    const remember = () => {
+      const current = activeStreams.get(tableId)
+      if (current) {
+        activeStreams.set(tableId, { ...current, parts: [...parts], text: current.text })
+      }
+    }
     emitStream({ ...envelope(), type: 'turn.start', turnId, botId })
     emitStream({
       ...envelope(),
@@ -242,38 +282,130 @@ export function createMockRoundtableService(
       turnId,
       text: 'Checking what the table already knows.',
     })
-    emitStream({ ...envelope(), type: 'reasoning.done', turnId, durationMs: 400 })
-    if (botId === 'theo' || botId === 'sam') {
+    parts[0] = {
+      type: 'reasoning',
+      id: `${messageId}-reasoning`,
+      text: 'Checking what the table already knows.',
+      done: false,
+    }
+    remember()
+    await wait(STREAM_STEP_MS, signal)
+    const reasoningMs = Math.max(STREAM_STEP_MS, now() - startedAt)
+    emitStream({ ...envelope(), type: 'reasoning.done', turnId, durationMs: reasoningMs })
+    parts[0] = {
+      type: 'reasoning',
+      id: `${messageId}-reasoning`,
+      text: 'Checking what the table already knows.',
+      done: true,
+      durationMs: reasoningMs,
+    }
+    remember()
+
+    const runTool = async (
+      name: string,
+      label: string,
+      args: string,
+      result: { summary: string; ok: true } | { errorMessage: string },
+    ) => {
       const callId = createId('call')
-      emitStream({
-        ...envelope(),
-        type: 'tool.start',
-        turnId,
-        callId,
-        name: 'search',
-        label: 'Searching the web',
-      })
-      emitStream({ ...envelope(), type: 'tool.args.delta', callId, text: 'launch page' })
-      emitStream({
-        ...envelope(),
-        type: 'tool.result',
-        callId,
-        summary: 'Found a short note on launch pages.',
+      emitStream({ ...envelope(), type: 'tool.start', turnId, callId, name, label })
+      parts.push({ type: 'tool', id: callId, callId, name, label, args: '' })
+      remember()
+      await wait(STREAM_STEP_MS, signal)
+      emitStream({ ...envelope(), type: 'tool.args.delta', callId, text: args })
+      const tool = parts.find((part) => part.type === 'tool' && part.callId === callId)
+      if (tool && tool.type === 'tool') {
+        tool.args = args
+      }
+      remember()
+      if ('errorMessage' in result) {
+        emitStream({
+          ...envelope(),
+          type: 'tool.error',
+          callId,
+          userMessage: result.errorMessage,
+        })
+        if (tool && tool.type === 'tool') {
+          tool.errorMessage = result.errorMessage
+          tool.ok = false
+        }
+      } else {
+        emitStream({
+          ...envelope(),
+          type: 'tool.result',
+          callId,
+          summary: result.summary,
+          ok: true,
+        })
+        if (tool && tool.type === 'tool') {
+          tool.summary = result.summary
+          tool.ok = true
+        }
+      }
+      remember()
+    }
+
+    if (kind === 'botMessage' && botId === 'maya') {
+      await runTool('search', 'Searching the web', 'waitlist tools', {
+        summary: '5 results',
         ok: true,
       })
+      await runTool('read', 'Reading stripe.com/pricing', 'stripe.com/pricing', {
+        summary: 'Opened the pricing page.',
+        ok: true,
+      })
+    } else if (kind === 'reply') {
+      await runTool('open', 'Opening stripe.com', 'stripe.com', {
+        errorMessage: 'Couldn’t open stripe.com. Answered without it.',
+      })
     }
+
     const chunkSize = 24
+    let streamed = ''
     for (let index = 0; index < text.length; index += chunkSize) {
       await wait(16, signal)
+      const chunk = text.slice(index, index + chunkSize)
+      streamed += chunk
       emitStream({
         ...envelope(),
         type: 'message.delta',
         turnId,
-        text: text.slice(index, index + chunkSize),
+        text: chunk,
       })
+      const textPart = parts.find((part) => part.type === 'text')
+      if (textPart && textPart.type === 'text') {
+        textPart.text = streamed
+      }
+      const current = activeStreams.get(tableId)
+      if (current) {
+        activeStreams.set(tableId, { ...current, parts: [...parts], text: streamed })
+      }
     }
     emitStream({ ...envelope(), type: 'message.done', turnId, messageId })
     emitStream({ ...envelope(), type: 'turn.end', turnId, reason: 'complete' })
+    activeStreams.delete(tableId)
+    return {
+      id: messageId,
+      parts,
+      text: streamed,
+      workDurationMs: Math.max(1, now() - startedAt),
+    }
+  }
+
+  const deferReplyForStream = (conversation: ConversationState): ConversationState => {
+    const last = conversation.timeline.at(-1)
+    if (last?.kind !== 'message' || last.message.kind !== 'bot') {
+      return conversation
+    }
+    return {
+      ...conversation,
+      phase: 'discussing',
+      timeline: conversation.timeline.slice(0, -1),
+      pendingTurns: [
+        { kind: 'reply', botId: last.message.botId, text: last.message.text },
+        ...conversation.pendingTurns,
+      ],
+    }
   }
 
   const playNextTurn = async (tableId: TableId) => {
@@ -282,13 +414,31 @@ export function createMockRoundtableService(
       return
     }
     const turn = current.conversation.pendingTurns[0]
+    let commit: BotTurnCommit | undefined
     if (turn && (turn.kind === 'botMessage' || turn.kind === 'reply')) {
       const controller = new AbortController()
       streamAborts.set(tableId, controller)
       try {
-        await playBotStream(tableId, turn.botId, turn.text, controller.signal)
+        commit = await playBotStream(
+          tableId,
+          turn.botId,
+          turn.text,
+          turn.kind,
+          controller.signal,
+        )
       } catch {
         streamAborts.delete(tableId)
+        const active = activeStreams.get(tableId)
+        if (active) {
+          emitStream({
+            id: createId('evt'),
+            seq: nextSeq(tableId),
+            tableId,
+            type: 'turn.end',
+            turnId: active.turnId,
+            reason: 'stopped',
+          })
+        }
         return
       }
       streamAborts.delete(tableId)
@@ -297,7 +447,18 @@ export function createMockRoundtableService(
     if (!latest || latest.conversation.phase === 'stopped') {
       return
     }
-    const conversation = advanceConversation(latest.conversation, isoNow())
+    const pending = latest.conversation.pendingTurns[0]
+    if (
+      turn &&
+      pending &&
+      (pending.kind !== turn.kind ||
+        ('botId' in pending && 'botId' in turn && pending.botId !== turn.botId) ||
+        ('text' in pending && 'text' in turn && pending.text !== turn.text))
+    ) {
+      scheduleTurns(tableId)
+      return
+    }
+    const conversation = advanceConversation(latest.conversation, isoNow(), commit)
     replaceTable(withConversation(latest, conversation))
     scheduleTurns(tableId)
   }
@@ -770,9 +931,15 @@ export function createMockRoundtableService(
         scheduleTurns(tableId)
         return next
       }
+      const replied = interject(
+        table.conversation,
+        text,
+        isoNow(),
+        neutralReply(replyIndex),
+      )
       const next = withConversation(
         table,
-        interject(table.conversation, text, isoNow(), neutralReply(replyIndex)),
+        instant ? replied : deferReplyForStream(replied),
       )
       replyIndex += 1
       replaceTable(next)
@@ -797,7 +964,42 @@ export function createMockRoundtableService(
       }
       streamAborts.get(tableId)?.abort()
       streamAborts.delete(tableId)
-      const next = withConversation(table, stopConversation(table.conversation))
+      const active = activeStreams.get(tableId)
+      activeStreams.delete(tableId)
+      if (active) {
+        emitStream({
+          id: createId('evt'),
+          seq: nextSeq(tableId),
+          tableId,
+          type: 'message.done',
+          turnId: active.turnId,
+          messageId: active.messageId,
+        })
+        emitStream({
+          id: createId('evt'),
+          seq: nextSeq(tableId),
+          tableId,
+          type: 'turn.end',
+          turnId: active.turnId,
+          reason: 'stopped',
+        })
+      }
+      let conversation = stopConversation(table.conversation)
+      if (active && (active.text || active.parts.some((part) => part.type !== 'text'))) {
+        conversation = appendStoppedBotTurn(
+          conversation,
+          active.botId,
+          {
+            id: active.messageId,
+            parts: active.parts,
+            text: active.text,
+            stopped: true,
+            workDurationMs: Math.max(1, now() - active.startedAt),
+          },
+          isoNow(),
+        )
+      }
+      const next = withConversation(table, conversation)
       replaceTable(next)
       return next
     },

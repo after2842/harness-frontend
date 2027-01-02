@@ -32,4 +32,23 @@ describe('Composer', () => {
     fireEvent.keyDown(field, { key: 'Enter', keyCode: 13 })
     expect(onSend).toHaveBeenCalledWith('안녕')
   })
+
+  it('labels the stop button Stop', () => {
+    render(
+      <Composer
+        tableId="table_launch"
+        draft=""
+        placeholder="Message the table"
+        showStop
+        onDraftChange={() => undefined}
+        onSend={() => undefined}
+        onStop={() => undefined}
+        onClearAskOnly={() => undefined}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Stop' })).toHaveAttribute(
+      'aria-label',
+      'Stop',
+    )
+  })
 })

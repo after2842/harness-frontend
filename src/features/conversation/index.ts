@@ -9,6 +9,7 @@ export {
   resumeConversation,
   runPendingTurns,
   setAskOnlyBot,
+  appendStoppedBotTurn,
   stopConversation,
   undoOpenDecision,
   visibleReplyAfterInterjection,

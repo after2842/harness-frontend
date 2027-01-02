@@ -84,6 +84,36 @@
   }
 }
 
+@keyframes work-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+.work-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    var(--muted) 0%,
+    var(--ink) 45%,
+    var(--muted) 90%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: work-shimmer 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-shimmer {
+    animation: none;
+    background: none;
+    color: var(--muted);
+  }
+}
+
 @layer base {
   html,
   body,

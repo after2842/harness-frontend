@@ -2,8 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { BotAvatar } from '@/features/bots'
 import { Chip } from '@/components/ui'
 import { DecisionBlock } from '@/features/decisions'
-import { BotLine, DiscussionBlock } from './DiscussionBlock'
+import { useRoundtableStore } from '@/app/useRoundtableStore'
+import { DiscussionBlock } from './DiscussionBlock'
+import { BotTurn } from './BotTurn'
 import { botMessageText } from '../model/messageParts'
+import { streamMessageText } from '../model/streamReducer'
 import type { Bot, ConversationState, Table, TimelineEntry } from '@/services/types'
 
 function existingBotMessageIds(timeline: TimelineEntry[]): Set<string> {
@@ -72,7 +75,9 @@ export function MessageList({
 }: MessageListProps) {
   const conversation = table.conversation
   const botById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot])), [bots])
+  const streamTable = useRoundtableStore((state) => state.streamTables[table.id])
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+  const [openWork, setOpenWork] = useState<Record<string, boolean>>({})
   const [followLatest, setFollowLatest] = useState(true)
   const [showEarlier, setShowEarlier] = useState<Record<string, boolean>>({})
   const [hasUnseen, setHasUnseen] = useState(false)
@@ -127,6 +132,7 @@ export function MessageList({
     conversation.discussions,
     conversation.decision?.status,
     followLatest,
+    streamTable,
   ])
 
   const contentKey = conversationContentKey(conversation)
@@ -190,6 +196,21 @@ export function MessageList({
     conversation.timeline.some(
       (entry) => entry.kind === 'message' && entry.message.kind === 'bot',
     )
+  const timelineIds = existingBotMessageIds(conversation.timeline)
+  const workingTurns =
+    conversation.phase === 'stopped'
+      ? []
+      : Object.values(streamTable?.turns ?? {}).flatMap((turn) => {
+          if (!turn.open || !turn.messageId) {
+            return []
+          }
+          const message = streamTable?.messages[turn.messageId]
+          if (!message || message.done || timelineIds.has(message.id)) {
+            return []
+          }
+          return [message]
+        })
+  const concurrentBots = workingTurns.length > 1
 
   return (
     <div
@@ -235,7 +256,22 @@ export function MessageList({
             )
           }
           const bot = botById.get(message.botId)
-          return <BotLine key={message.id} bot={bot} text={botMessageText(message)} />
+          return (
+            <BotTurn
+              key={message.id}
+              bot={bot}
+              message={message}
+              working={false}
+              concurrentBots={false}
+              expanded={Boolean(openWork[message.id])}
+              onToggle={() =>
+                setOpenWork((current) => ({
+                  ...current,
+                  [message.id]: !current[message.id],
+                }))
+              }
+            />
+          )
         }
 
         if (entry.kind === 'discussion') {
@@ -297,7 +333,22 @@ export function MessageList({
           ))}
         </div>
       ) : null}
-      {typingBot ? (
+      {workingTurns.map((message) => (
+        <BotTurn
+          key={message.id}
+          bot={botById.get(message.botId)}
+          message={{
+            id: message.id,
+            text: streamMessageText(message),
+            parts: message.parts,
+          }}
+          working
+          concurrentBots={concurrentBots}
+          expanded={false}
+          onToggle={() => undefined}
+        />
+      ))}
+      {typingBot && workingTurns.length === 0 ? (
         <p className="mb-4 flex items-center gap-3 text-muted">
           <BotAvatar
             look={typingBot.look}

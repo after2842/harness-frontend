@@ -12,6 +12,7 @@ export {
   BackIcon,
   CheckIcon,
   ChevronIcon,
+  DocIcon,
   CloseIcon,
   DownIcon,
   MentionIcon,
