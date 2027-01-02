@@ -23,6 +23,19 @@ function conversationContentKey(conversation: ConversationState): string {
   return `${conversation.timeline.length}:${discussionLines}`
 }
 
+const YOUR_CALL_SCROLL_MARGIN = 12
+
+function scrollYourCallUnderSeatRow(scroller: HTMLElement): boolean {
+  const yourCall = scroller.querySelector<HTMLElement>('[data-your-call]')
+  if (!yourCall) {
+    return false
+  }
+  const scrollerBox = scroller.getBoundingClientRect()
+  const callBox = yourCall.getBoundingClientRect()
+  scroller.scrollTop += callBox.top - scrollerBox.top - YOUR_CALL_SCROLL_MARGIN
+  return true
+}
+
 type MessageListProps = {
   table: Table
   bots: Bot[]
@@ -61,7 +74,7 @@ export function MessageList({
       ? `${conversation.decision.id}-${conversation.decision.status}`
       : null,
   )
-
+  const previousDecisionStatus = useRef(conversation.decision?.status ?? null)
   const openedWithDecision = useRef(conversation.decision?.status === 'open')
 
   useEffect(() => {
@@ -69,12 +82,14 @@ export function MessageList({
     if (!node) {
       return
     }
-    if (openedWithDecision.current && conversation.decision?.status === 'open') {
-      const yourCall = node.querySelector<HTMLElement>('[data-your-call]')
-      if (yourCall && typeof yourCall.scrollIntoView === 'function') {
-        yourCall.scrollIntoView({ block: 'start' })
-      }
-      openedWithDecision.current = false
+    const status = conversation.decision?.status ?? null
+    const previousStatus = previousDecisionStatus.current
+    previousDecisionStatus.current = status
+    const shouldShowYourCall =
+      status === 'open' &&
+      (openedWithDecision.current || (previousStatus !== 'open' && followLatest))
+    openedWithDecision.current = false
+    if (shouldShowYourCall && scrollYourCallUnderSeatRow(node)) {
       return
     }
     if (followLatest) {

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { AppProviders } from '@/app/providers'
 import { AppRoutes } from '@/app/router'
 import { createMemoryStorage, createMockRoundtableService } from '@/services'
-import { createSeedSnapshot } from '@/services/mock/seed'
+import { createFreshSnapshot, createSeedSnapshot } from '@/services/mock/seed'
 
 function renderTables(path = '/tables') {
   const service = createMockRoundtableService({
@@ -60,5 +60,22 @@ describe('tables list management', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete table' }))
     expect(await service.getTable('table_budget')).toBeNull()
     expect(screen.queryByRole('link', { name: /Home budget/ })).not.toBeInTheDocument()
+  })
+
+  it('sends an empty tables list to first run', async () => {
+    const service = createMockRoundtableService({
+      storage: createMemoryStorage(createFreshSnapshot()),
+    })
+    render(
+      <AppProviders service={service}>
+        <MemoryRouter initialEntries={['/tables']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AppProviders>,
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'What do you need help with?' }),
+    ).toBeVisible()
+    expect(screen.queryByText('Choose a table, or start a new one.')).not.toBeInTheDocument()
   })
 })

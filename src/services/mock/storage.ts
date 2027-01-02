@@ -27,8 +27,13 @@ export function createLocalStorage(): SnapshotStorage {
         return null
       }
       try {
-        return parseSnapshot(JSON.parse(raw) as unknown)
+        const parsed = parseSnapshot(JSON.parse(raw) as unknown)
+        if (!parsed) {
+          localStorage.removeItem(STORAGE_KEY)
+        }
+        return parsed
       } catch {
+        localStorage.removeItem(STORAGE_KEY)
         return null
       }
     },

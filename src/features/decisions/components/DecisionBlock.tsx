@@ -44,7 +44,7 @@ export function DecisionBlock({
   if (settled) {
     return (
       <section
-        className="mb-4 flex items-start gap-3 rounded-md bg-fill px-4 py-3"
+        className="mb-4 flex items-start gap-3 rounded-md bg-fill px-4 py-3 outline-none focus:shadow-[inset_0_0_0_2px_var(--ink)]"
         tabIndex={-1}
         data-decision-result=""
       >

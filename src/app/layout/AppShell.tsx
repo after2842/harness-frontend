@@ -1,12 +1,19 @@
-import { Outlet, useLocation } from 'react-router'
+import { Navigate, Outlet, useLocation } from 'react-router'
+import { useRoundtableStore } from '@/app/useRoundtableStore'
 import { TablesList } from '@/features/tables'
 import { Brand } from './Brand'
 
 export function AppShell() {
   const location = useLocation()
+  const tables = useRoundtableStore((state) => state.tables)
+  const catalogLoading = useRoundtableStore((state) => state.catalogLoading)
   const isTablesIndex = location.pathname === '/tables'
   const isConversation =
     location.pathname.startsWith('/tables/') && location.pathname !== '/tables/new'
+
+  if (!catalogLoading && tables.length === 0) {
+    return <Navigate to="/" replace />
+  }
 
   return (
     <div className="grid h-dvh min-h-0 overflow-hidden md:grid-cols-[var(--sidebar-width)_1fr]">

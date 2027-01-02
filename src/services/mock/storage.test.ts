@@ -9,8 +9,10 @@ describe('snapshot storage', () => {
   it('falls back to a fresh start when saved data is corrupt', () => {
     localStorage.setItem(STORAGE_KEY, '{not json')
     expect(createLocalStorage().read()).toBeNull()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ bots: 'nope' }))
     expect(createLocalStorage().read()).toBeNull()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 
   it('loads previously stored snapshots that use the original shapes', () => {
