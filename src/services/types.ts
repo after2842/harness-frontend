@@ -137,6 +137,19 @@ export type PendingTurn =
   | { kind: 'openDecision'; decision: Decision }
   | { kind: 'reply'; botId: BotId; text: string }
 
+export type DecisionPlanStep = {
+  when: string
+  text: string
+}
+
+export type DecisionPlan = {
+  choiceLabel: string
+  steps: DecisionPlanStep[]
+  leftOut: string
+  dissentBotId: BotId
+  dissentText: string
+}
+
 export type ConversationState = {
   phase: ConversationPhase
   botsArrived: boolean
@@ -147,6 +160,7 @@ export type ConversationState = {
   decision: Decision | null
   pendingTurns: PendingTurn[]
   pausedTurns: PendingTurn[]
+  plan?: DecisionPlan | null
 }
 
 export type Table = {
@@ -158,6 +172,8 @@ export type Table = {
   conversation: ConversationState
   updatedAt: string
   lastPreview: string
+  awaitingScenario?: boolean
+  titleEdited?: boolean
 }
 
 export type TableListItem = {

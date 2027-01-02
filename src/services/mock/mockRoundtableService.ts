@@ -34,8 +34,12 @@ import { MAX_BOTS_PER_TABLE } from '@/features/bots/model/constants'
 import { createFreshSnapshot } from './seed'
 import {
   CUSTOM_FOLLOW_UP,
+  FACT_REPLY,
+  isFactQuestion,
   openingTurnsForScenario,
+  planForChoice,
   scenarioForPrompt,
+  titleFromGeneralPrompt,
 } from './scenarios'
 import type { SnapshotStorage } from './storage'
 
@@ -170,14 +174,34 @@ export function createMockRoundtableService(
     let botId = table.botIds[0]
     let text = CUSTOM_FOLLOW_UP
     let choiceLabel = ''
+    let plan: ReturnType<typeof planForChoice> = null
     if (decision.choice.kind === 'option') {
       const choice = decision.choice
       const option = decision.options.find((item) => item.id === choice.optionId)
       botId = option?.backerBotIds[0] ?? botId
       choiceLabel = option?.title ?? ''
+      plan = option ? planForChoice(option.title) : null
       text = (option && FOLLOW_UPS[option.title]) || 'I’ll turn that choice into a first step.'
     } else {
       choiceLabel = decision.choice.text
+    }
+
+    const summary = {
+      ...table.summary,
+      shortLine: choiceLabel || table.summary.shortLine,
+      facts: table.summary.facts.map((fact) =>
+        fact.value === 'Open' ? { ...fact, value: choiceLabel || fact.value } : fact,
+      ),
+    }
+
+    if (plan) {
+      if (table.conversation.plan?.choiceLabel === plan.choiceLabel) {
+        return { ...table, summary }
+      }
+      return {
+        ...withConversation(table, { ...table.conversation, plan }),
+        summary,
+      }
     }
 
     const hasFollowUp = table.conversation.timeline.some(
@@ -207,14 +231,8 @@ export function createMockRoundtableService(
       ],
     }
     return {
-      ...withConversation(table, conversation),
-      summary: {
-        ...table.summary,
-        shortLine: choiceLabel || table.summary.shortLine,
-        facts: table.summary.facts.map((fact) =>
-          fact.value === 'Open' ? { ...fact, value: choiceLabel || fact.value } : fact,
-        ),
-      },
+      ...withConversation(table, { ...conversation, plan: null }),
+      summary,
     }
   }
 
@@ -265,6 +283,104 @@ export function createMockRoundtableService(
     }
   }
 
+  const playableScenario = (prompt: string) => {
+    const scenario = scenarioForPrompt(prompt)
+    const available = new Set(snapshot.bots.map((bot) => bot.id))
+    const botIds = scenario.botIds.filter((botId) => available.has(botId))
+    return {
+      ...scenario,
+      botIds,
+      openingBotId: botIds.includes(scenario.openingBotId)
+        ? scenario.openingBotId
+        : (botIds[0] ?? scenario.openingBotId),
+    }
+  }
+
+  const userMessage = (text: string) => ({
+    kind: 'message' as const,
+    message: {
+      id: createId('msg'),
+      kind: 'user' as const,
+      text,
+      createdAt: isoNow(),
+    },
+  })
+
+  const startTable = (prompt: string): Table => {
+    const fact = isFactQuestion(prompt) && snapshot.bots.some((bot) => bot.id === 'sam')
+    let conversation = createEmptyConversation([])
+    conversation = {
+      ...conversation,
+      pendingTurns: fact
+        ? [
+            { kind: 'join', botId: 'sam' },
+            { kind: 'botMessage', botId: 'sam', text: FACT_REPLY },
+          ]
+        : openingTurnsForScenario(playableScenario(prompt)),
+      timeline: [userMessage(prompt)],
+    }
+    if (autoAdvance) {
+      conversation = runPendingTurns(conversation, isoNow())
+    }
+    const scenario = fact ? null : playableScenario(prompt)
+    return {
+      id: createId('table'),
+      title: fact ? titleFromGeneralPrompt(prompt) : scenario!.title,
+      prompt,
+      botIds: conversation.seatedBotIds,
+      summary: fact
+        ? { shortLine: '', facts: [] }
+        : scenario!.summary,
+      conversation,
+      updatedAt: isoNow(),
+      lastPreview: prompt,
+      awaitingScenario: fact,
+    }
+  }
+
+  const continueFactTable = (table: Table, text: string): Table => {
+    const trimmed = text.trim()
+    if (!trimmed) {
+      return table
+    }
+    const timeline = [...table.conversation.timeline, userMessage(trimmed)]
+    if (isFactQuestion(trimmed)) {
+      const conversation = {
+        ...table.conversation,
+        timeline,
+        pendingTurns: table.botIds.includes('sam')
+          ? [{ kind: 'botMessage' as const, botId: 'sam', text: FACT_REPLY }]
+          : [],
+        phase: table.botIds.includes('sam') ? ('discussing' as const) : table.conversation.phase,
+      }
+      return withConversation({ ...table, prompt: trimmed }, conversation)
+    }
+
+    const scenario = playableScenario(trimmed)
+    const kept = table.conversation.seatedBotIds.filter((botId) =>
+      scenario.botIds.includes(botId),
+    )
+    let conversation = createEmptyConversation(kept)
+    conversation = {
+      ...conversation,
+      botsArrived: kept.length > 0,
+      phase: 'joining',
+      timeline,
+      pendingTurns: openingTurnsForScenario(scenario),
+    }
+    return {
+      ...table,
+      title: table.titleEdited ? table.title : scenario.title,
+      prompt: trimmed,
+      botIds: conversation.seatedBotIds,
+      summary: scenario.summary,
+      conversation,
+      awaitingScenario: false,
+      updatedAt: isoNow(),
+      lastPreview: trimmed,
+    }
+  }
+
   persist()
   restoreUndoWindows()
   if (!autoAdvance) {
@@ -293,46 +409,7 @@ export function createMockRoundtableService(
 
     async createTable({ prompt }) {
       const trimmed = prompt.trim()
-      const scenario = scenarioForPrompt(trimmed)
-      const available = new Set(snapshot.bots.map((bot) => bot.id))
-      const botIds = scenario.botIds.filter((botId) => available.has(botId))
-      const playable = {
-        ...scenario,
-        botIds,
-        openingBotId: botIds.includes(scenario.openingBotId)
-          ? scenario.openingBotId
-          : (botIds[0] ?? scenario.openingBotId),
-      }
-      let conversation = createEmptyConversation([])
-      conversation = {
-        ...conversation,
-        pendingTurns: openingTurnsForScenario(playable),
-        timeline: [
-          {
-            kind: 'message',
-            message: {
-              id: createId('msg'),
-              kind: 'user',
-              text: trimmed,
-              createdAt: isoNow(),
-            },
-          },
-        ],
-      }
-      if (autoAdvance) {
-        conversation = runPendingTurns(conversation, isoNow())
-      }
-
-      const table: Table = {
-        id: createId('table'),
-        title: scenario.title,
-        prompt: trimmed,
-        botIds: conversation.seatedBotIds,
-        summary: scenario.summary,
-        conversation,
-        updatedAt: isoNow(),
-        lastPreview: trimmed,
-      }
+      const table = startTable(trimmed)
       snapshot = { ...snapshot, tables: [table, ...snapshot.tables] }
       persist()
       notify(table)
@@ -346,7 +423,7 @@ export function createMockRoundtableService(
       if (!trimmed) {
         throw new Error('Use 1 to 40 characters.')
       }
-      const next = { ...table, title: trimmed, updatedAt: isoNow() }
+      const next = { ...table, title: trimmed, titleEdited: true, updatedAt: isoNow() }
       replaceTable(next)
       return next
     },
@@ -458,6 +535,20 @@ export function createMockRoundtableService(
 
     async sendMessage({ tableId, text }) {
       const table = getTableOrThrow(tableId)
+      if (table.awaitingScenario) {
+        const next = continueFactTable(table, text)
+        replaceTable(next)
+        if (autoAdvance && next.conversation.pendingTurns.length > 0) {
+          const advanced = withConversation(
+            next,
+            runPendingTurns(next.conversation, isoNow()),
+          )
+          replaceTable(advanced)
+          return advanced
+        }
+        scheduleTurns(tableId)
+        return next
+      }
       const next = withConversation(
         table,
         interject(table.conversation, text, isoNow(), replyIndex),
@@ -531,7 +622,10 @@ export function createMockRoundtableService(
       pausedUndoMs.delete(tableId)
       settleDecision(tableId)
       const table = getTableOrThrow(tableId)
-      const next = withConversation(table, undoOpenDecision(table.conversation, now()))
+      const next = withConversation(table, {
+        ...undoOpenDecision(table.conversation, now()),
+        plan: null,
+      })
       replaceTable(next)
       return next
     },

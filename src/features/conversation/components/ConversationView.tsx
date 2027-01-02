@@ -11,7 +11,8 @@ import {
 } from '@/components/ui'
 import { DISCUSSION_FOLD_MIN_MESSAGES, UNDO_WINDOW_MS } from '@/lib/constants'
 import { canStopConversation } from '../model/conversation'
-import type { Bot, Decision, Discussion, Table } from '@/services/types'
+import { FACT_CHIPS } from '@/services/mock/scenarios'
+import type { Bot, Decision, DecisionPlan, Discussion, Table } from '@/services/types'
 
 type ConversationViewProps = {
   table: Table
@@ -168,6 +169,8 @@ export function ConversationView({
             <DecisionBlock
               key={`${decision.id}-${index}`}
               decision={decision}
+              plan={conversation.plan ?? null}
+              seatedBotIds={table.botIds}
               bots={botById}
               customOpen={customOpen}
               customText={customText}
@@ -178,6 +181,20 @@ export function ConversationView({
             />
           )
         })}
+        {table.awaitingScenario && conversation.botsArrived ? (
+          <div className="mb-4 flex flex-wrap gap-2">
+            {FACT_CHIPS.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                className="inline-flex min-h-tap items-center rounded-full bg-fill px-4 text-small font-medium hover:bg-fill-hover"
+                onClick={() => onSend(chip)}
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+        ) : null}
         {typingBot ? (
           <p className="mb-4 flex items-center gap-3 text-muted">
             <BotAvatar
@@ -497,6 +514,8 @@ function DiscussionBlock({
 
 function DecisionBlock({
   decision,
+  plan,
+  seatedBotIds,
   bots,
   customOpen,
   customText,
@@ -506,6 +525,8 @@ function DecisionBlock({
   onCustom,
 }: {
   decision: Decision
+  plan: DecisionPlan | null
+  seatedBotIds: string[]
   bots: Map<string, Bot>
   customOpen: boolean
   customText: string
@@ -521,6 +542,52 @@ function DecisionBlock({
       : undefined
   const customChoice = choice?.kind === 'custom' ? choice.text : null
   const settled = decision.status !== 'open'
+
+  if (settled && plan && decision.status === 'resolved') {
+    const dissenter = seatedBotIds.includes(plan.dissentBotId)
+      ? bots.get(plan.dissentBotId)
+      : undefined
+    return (
+      <section className="mb-4">
+        <p className="text-small text-muted">You chose: {plan.choiceLabel}</p>
+        <h2 className="mt-1 font-display text-title">Here’s the plan for that.</h2>
+        <ol className="mt-4">
+          {plan.steps.map((step, stepIndex) => (
+            <li
+              key={step.when}
+              className="flex items-start gap-3 border-b border-line py-3"
+            >
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-fill text-small font-medium">
+                {stepIndex + 1}
+              </span>
+              <div>
+                <p className="text-small text-muted">{step.when}</p>
+                <p className="font-medium">{step.text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-3 rounded-md bg-fill px-4 py-3">
+          <p className="text-small">
+            <b className="font-medium">Left out:</b> {plan.leftOut}
+          </p>
+          {dissenter ? (
+            <p className="mt-2 flex items-start gap-2 text-small">
+              <BotAvatar
+                look={dissenter.look}
+                personality={dissenter.personality}
+                size={22}
+              />
+              <span>
+                <b className="font-medium">{dissenter.name} disagrees:</b>{' '}
+                {plan.dissentText}
+              </span>
+            </p>
+          ) : null}
+        </div>
+      </section>
+    )
+  }
 
   if (settled) {
     return (

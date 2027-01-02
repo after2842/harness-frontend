@@ -187,6 +187,100 @@ describe('table bot management', () => {
     )
   })
 
+  it('shows fact-question chips and hides On the table', async () => {
+    const user = userEvent.setup()
+    const service = createMockRoundtableService({
+      storage: createMemoryStorage(createSeedSnapshot()),
+    })
+    const table = await service.createTable({ prompt: 'What is photosynthesis?' })
+    render(
+      <AppProviders service={service}>
+        <MemoryRouter initialEntries={[`/tables/${table.id}`]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AppProviders>,
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'What is photosynthesis?' }),
+    ).toBeVisible()
+    const main = screen.getByRole('main')
+    expect(within(main).getByText(/sample answers/)).toBeVisible()
+    expect(within(main).queryByText('On the table')).not.toBeInTheDocument()
+    expect(within(main).getByRole('button', { name: 'Grow my newsletter' })).toBeVisible()
+    await user.click(within(main).getByRole('button', { name: 'Grow my newsletter' }))
+    expect(await screen.findByRole('heading', { name: 'Newsletter growth' })).toBeVisible()
+    expect(
+      within(screen.getByRole('main')).queryByRole('button', { name: 'Grow my newsletter' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('hides a plan dissent line after that bot is removed', async () => {
+    const service = createMockRoundtableService({
+      storage: createMemoryStorage(createSeedSnapshot()),
+    })
+    const table = await service.createTable({ prompt: 'Help me grow my newsletter' })
+    const option = table.conversation.decision?.options.find(
+      (item) => item.title === 'Newsletter swaps',
+    )
+    await service.chooseDecision(table.id, option!.id)
+    await service.pauseDecisionUndo(table.id)
+    const pending = await service.getTable(table.id)
+    const settled = {
+      ...pending!,
+      conversation: {
+        ...pending!.conversation,
+        phase: 'idle' as const,
+        decision: {
+          ...pending!.conversation.decision!,
+          status: 'resolved' as const,
+          undoExpiresAt: undefined,
+        },
+        plan: {
+          choiceLabel: 'Newsletter swaps',
+          steps: [
+            { when: 'Week 1', text: 'List ten newsletters your size' },
+            { when: 'Week 2', text: 'Pitch a swap to three of them' },
+            { when: 'Weeks 3-4', text: 'Run the swaps and count new readers' },
+          ],
+          leftOut: 'paid referral rewards',
+          dissentBotId: 'wren',
+          dissentText: 'Swaps stop bringing readers as soon as you stop pitching.',
+        },
+      },
+    }
+    const storage = createMemoryStorage({
+      bots: await service.listBots(),
+      tables: [
+        settled,
+        ...(
+          await Promise.all(
+            (await service.listTables())
+              .filter((item) => item.id !== table.id)
+              .map((item) => service.getTable(item.id)),
+          )
+        ).filter((item) => item !== null),
+      ],
+    })
+    const viewService = createMockRoundtableService({ storage })
+    const user = userEvent.setup()
+    render(
+      <AppProviders service={viewService}>
+        <MemoryRouter initialEntries={[`/tables/${table.id}`]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AppProviders>,
+    )
+    expect(await screen.findByRole('heading', { name: 'Newsletter growth' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: /plan for that/ })).toBeVisible()
+    expect(screen.getByText('You chose: Newsletter swaps')).toBeVisible()
+    expect(screen.getByText(/Wren disagrees/)).toBeVisible()
+    expect(screen.getByText('On the table')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Wren' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Remove from table' }))
+    expect(screen.queryByText(/Wren disagrees/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Left out:/)).toBeVisible()
+  })
+
   it('offers one action when a table is missing', async () => {
     renderTable('/tables/missing-table')
     expect(await screen.findByRole('heading', { name: 'This table isn’t here' })).toBeVisible()

@@ -20,7 +20,7 @@ export function SeatRow({
   onSelect,
 }: SeatRowProps) {
   return (
-    <div className="flex justify-center gap-5 overflow-x-auto border-b border-line px-2 py-3">
+    <div className="flex justify-center gap-5 overflow-x-auto border-b border-line px-2 pt-4 pb-3">
       {bots.map((bot) => {
         const speaking = speakingBotId === bot.id
         const selected = selectedBotId === bot.id
@@ -39,10 +39,11 @@ export function SeatRow({
           >
             <span
               className={cn(
-                'grid size-14 place-items-center rounded-full',
+                'seat-avatar grid size-14 place-items-center rounded-full',
                 selected ? 'bg-fill' : null,
-                speaking ? '-translate-y-2' : null,
+                speaking ? 'is-speaking' : null,
               )}
+              data-personality={bot.personality}
             >
               <BotAvatar
                 look={bot.look}

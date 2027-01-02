@@ -57,4 +57,12 @@ describe('snapshot storage', () => {
     const snapshot = createSeedSnapshot()
     expect(parseSnapshot(snapshot)).toEqual(snapshot)
   })
+
+  it('loads a saved table that has no plan or fact-question fields', () => {
+    const snapshot = createSeedSnapshot()
+    const parsed = parseSnapshot(JSON.parse(JSON.stringify(snapshot)))
+    expect(parsed?.tables[0]?.conversation.plan).toBeUndefined()
+    expect(parsed?.tables[0]?.awaitingScenario).toBeUndefined()
+    expect(parsed?.tables).toHaveLength(snapshot.tables.length)
+  })
 })

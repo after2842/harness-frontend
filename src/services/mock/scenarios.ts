@@ -1,5 +1,11 @@
 import { createId } from '@/lib/ids'
-import type { BotId, Decision, Discussion, PendingTurn } from '@/services/types'
+import type {
+  BotId,
+  Decision,
+  DecisionPlan,
+  Discussion,
+  PendingTurn,
+} from '@/services/types'
 
 export type ScenarioId = 'launch' | 'newsletter' | 'hiring' | 'general'
 
@@ -284,6 +290,109 @@ export function scenarioForPrompt(prompt: string): Scenario {
     return { ...scenario, title: titleFromGeneralPrompt(prompt) }
   }
   return scenario
+}
+
+const FACT_PREFIXES = [
+  'why is',
+  'why are',
+  'why do',
+  'why does',
+  'what is',
+  "what's",
+  'what are',
+  'how does',
+  'how do',
+  'who is',
+]
+
+const FACT_BLOCKED_WORDS = new Set([
+  'should',
+  'best',
+  'better',
+  'or',
+  'i',
+  'we',
+  'my',
+  'our',
+])
+
+export const FACT_REPLY =
+  "This preview only has sample answers, so I can't answer that one. Want to try a decision instead?"
+
+export const FACT_CHIPS = ['Grow my newsletter', 'Make my first hire'] as const
+
+function normalizePrompt(prompt: string): string {
+  return prompt.trim().toLowerCase().replace(/[’‘]/g, "'")
+}
+
+export function isFactQuestion(prompt: string): boolean {
+  if (matchScenario(prompt) !== 'general') {
+    return false
+  }
+  const normalized = normalizePrompt(prompt)
+  const startsWithFact = FACT_PREFIXES.some((prefix) => {
+    if (!normalized.startsWith(prefix)) {
+      return false
+    }
+    const next = normalized[prefix.length]
+    return next === undefined || !/[a-z0-9']/.test(next)
+  })
+  if (!startsWithFact) {
+    return false
+  }
+  return !tokenize(prompt).some((token) => FACT_BLOCKED_WORDS.has(token))
+}
+
+const DECISION_PLANS: Record<string, DecisionPlan> = {
+  'Newsletter swaps': {
+    choiceLabel: 'Newsletter swaps',
+    steps: [
+      { when: 'Week 1', text: 'List ten newsletters your size' },
+      { when: 'Week 2', text: 'Pitch a swap to three of them' },
+      { when: 'Weeks 3-4', text: 'Run the swaps and count new readers' },
+    ],
+    leftOut: 'paid referral rewards',
+    dissentBotId: 'wren',
+    dissentText: 'Swaps stop bringing readers as soon as you stop pitching.',
+  },
+  'Referral reward': {
+    choiceLabel: 'Referral reward',
+    steps: [
+      { when: 'Week 1', text: 'Pick one reward and write the invite' },
+      { when: 'Weeks 2-3', text: 'Put the invite at the end of each issue' },
+      { when: 'Week 4', text: 'Count readers who came through a share' },
+    ],
+    leftOut: 'swaps with other newsletters',
+    dissentBotId: 'sam',
+    dissentText: 'You could reach the same readers without spending $100.',
+  },
+  'Part-time contractor': {
+    choiceLabel: 'Part-time contractor',
+    steps: [
+      { when: 'Week 1', text: 'Write down one project with a clear finish' },
+      { when: 'Weeks 2-3', text: 'Talk to three contractors and pick one' },
+      { when: 'Months 1-2', text: 'Run the trial, then decide' },
+    ],
+    leftOut: 'a full-time hire',
+    dissentBotId: 'maya',
+    dissentText: 'What they learn may leave with them after two months.',
+  },
+  'Full-time hire': {
+    choiceLabel: 'Full-time hire',
+    steps: [
+      { when: 'Week 1', text: 'Write the job description and set a budget' },
+      { when: 'Weeks 2-4', text: 'Interview candidates with one real task' },
+      { when: 'Month 2', text: 'Make an offer and plan their first month' },
+    ],
+    leftOut: 'a contractor trial',
+    dissentBotId: 'otis',
+    dissentText: 'That salary is due every month, even in a slow one.',
+  },
+}
+
+export function planForChoice(optionTitle: string): DecisionPlan | null {
+  const plan = DECISION_PLANS[optionTitle]
+  return plan ? structuredClone(plan) : null
 }
 
 export function openingTurnsForScenario(scenario: Scenario): PendingTurn[] {
