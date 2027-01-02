@@ -62,9 +62,22 @@ export function MessageList({
       : null,
   )
 
+  const openedWithDecision = useRef(conversation.decision?.status === 'open')
+
   useEffect(() => {
     const node = scroller.current
-    if (node && followLatest) {
+    if (!node) {
+      return
+    }
+    if (openedWithDecision.current && conversation.decision?.status === 'open') {
+      const yourCall = node.querySelector<HTMLElement>('[data-your-call]')
+      if (yourCall && typeof yourCall.scrollIntoView === 'function') {
+        yourCall.scrollIntoView({ block: 'start' })
+      }
+      openedWithDecision.current = false
+      return
+    }
+    if (followLatest) {
       node.scrollTop = node.scrollHeight
     }
   }, [

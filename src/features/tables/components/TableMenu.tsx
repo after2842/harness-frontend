@@ -51,7 +51,7 @@ export function TableMenu({ tableId, title }: TableMenuProps) {
       <Menu
         label={title}
         trigger={
-          <IconButton label="Table menu">
+          <IconButton label="Table menu" className="shrink-0">
             <MoreIcon />
           </IconButton>
         }
