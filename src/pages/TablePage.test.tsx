@@ -114,6 +114,40 @@ describe('table bot management', () => {
     expect(screen.getByText('This table already has 6 bots.')).toBeVisible()
   })
 
+  it('lets the user choose a decision and undo it', async () => {
+    const user = userEvent.setup()
+    const { service } = renderTable('/tables/table_launch')
+    await screen.findByRole('heading', { name: 'Product launch' })
+    expect(screen.getByText('See all 8 messages')).toBeVisible()
+    expect(screen.queryByText('Most favor a one-page waitlist.')).not.toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: /Choose/ })[0]!)
+    expect(await screen.findByText(/Starting in/)).toBeVisible()
+    expect((await service.getTable('table_launch'))?.conversation.decision?.status).toBe(
+      'pending',
+    )
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect((await service.getTable('table_launch'))?.conversation.decision?.status).toBe(
+      'open',
+    )
+  })
+
+  it('keeps an open decision when the composer sends a question', async () => {
+    const user = userEvent.setup()
+    const { service } = renderTable('/tables/table_launch')
+    await screen.findByRole('heading', { name: 'Product launch' })
+    await user.type(
+      screen.getByLabelText('Ask the table a question'),
+      'What would the waitlist include?',
+    )
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+    expect(
+      await screen.findByText('What would the waitlist include?'),
+    ).toBeVisible()
+    expect((await service.getTable('table_launch'))?.conversation.decision?.status).toBe(
+      'open',
+    )
+  })
+
   it('asks before discarding unsaved bot edits and saves from the dialog', async () => {
     const user = userEvent.setup()
     const { service } = renderTable('/tables/table_launch')

@@ -87,6 +87,22 @@ export function SendIcon(props: IconProps) {
   )
 }
 
+export function StopIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" stroke="none" />
+    </Svg>
+  )
+}
+
+export function PlayIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8 6.5v11l9-5.5-9-5.5z" fill="currentColor" stroke="none" />
+    </Svg>
+  )
+}
+
 export function MentionIcon(props: IconProps) {
   return (
     <Svg {...props}>

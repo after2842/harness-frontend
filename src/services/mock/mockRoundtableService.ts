@@ -1,4 +1,5 @@
 import {
+  advanceConversation,
   chooseOpenDecision,
   createEmptyConversation,
   interject,
@@ -14,7 +15,6 @@ import {
   filterBots,
   filterTables,
   lastPreviewFromTable,
-  titleFromPrompt,
   toTableListItem,
 } from '@/features/tables/model/tables'
 import { UNDO_WINDOW_MS } from '@/lib/constants'
@@ -23,17 +23,24 @@ import type { RoundtableService } from '@/services/roundtableService'
 import type {
   Bot,
   BotDraft,
-  BotId,
   ConversationState,
-  Decision,
-  Discussion,
+  PendingTurn,
   RoundtableSnapshot,
   Table,
   TableId,
 } from '@/services/types'
 import { MAX_BOTS_PER_TABLE } from '@/features/bots/model/constants'
-import { createFreshSnapshot, DEFAULT_NEW_TABLE_BOT_IDS } from './seed'
+import { createFreshSnapshot } from './seed'
+import {
+  CUSTOM_FOLLOW_UP,
+  openingTurnsForScenario,
+  scenarioForPrompt,
+} from './scenarios'
 import type { SnapshotStorage } from './storage'
+
+const JOIN_DELAY_MS = 320
+const LINE_DELAY_MS = 3_000
+const TURN_DELAY_MS = 700
 
 export type MockServiceOptions = {
   storage?: SnapshotStorage
@@ -53,6 +60,10 @@ export function createMockRoundtableService(
   const storage = options.storage
   let snapshot = cloneSnapshot(storage?.read() ?? createFreshSnapshot())
   const undoTimers = new Map<TableId, ReturnType<typeof setTimeout>>()
+  const pausedUndoMs = new Map<TableId, number>()
+  const turnTimers = new Map<TableId, ReturnType<typeof setTimeout>>()
+  const listeners = new Map<TableId, Set<(table: Table) => void>>()
+  let replyIndex = 0
 
   const persist = () => {
     storage?.write(cloneSnapshot(snapshot))
@@ -68,12 +79,62 @@ export function createMockRoundtableService(
     return table
   }
 
+  const notify = (table: Table) => {
+    for (const listener of listeners.get(table.id) ?? []) {
+      listener(table)
+    }
+  }
+
   const replaceTable = (table: Table) => {
     snapshot = {
       ...snapshot,
       tables: snapshot.tables.map((item) => (item.id === table.id ? table : item)),
     }
     persist()
+    notify(table)
+  }
+
+  const delayForTurn = (turn: PendingTurn | undefined) => {
+    if (!turn) {
+      return TURN_DELAY_MS
+    }
+    if (turn.kind === 'join') {
+      return JOIN_DELAY_MS
+    }
+    if (turn.kind === 'discussionLine' || turn.kind === 'openDecision') {
+      return LINE_DELAY_MS
+    }
+    return TURN_DELAY_MS
+  }
+
+  const scheduleTurns = (tableId: TableId) => {
+    if (autoAdvance) {
+      return
+    }
+    const existing = turnTimers.get(tableId)
+    if (existing) {
+      clearTimeout(existing)
+    }
+    const table = snapshot.tables.find((item) => item.id === tableId)
+    if (
+      !table ||
+      table.conversation.phase === 'stopped' ||
+      table.conversation.pendingTurns.length === 0
+    ) {
+      turnTimers.delete(tableId)
+      return
+    }
+    const timer = setTimeout(() => {
+      turnTimers.delete(tableId)
+      const current = snapshot.tables.find((item) => item.id === tableId)
+      if (!current || current.conversation.phase === 'stopped') {
+        return
+      }
+      const conversation = advanceConversation(current.conversation, isoNow())
+      replaceTable(withConversation(current, conversation))
+      scheduleTurns(tableId)
+    }, delayForTurn(table.conversation.pendingTurns[0]))
+    turnTimers.set(tableId, timer)
   }
 
   const withConversation = (table: Table, conversation: ConversationState): Table => {
@@ -88,94 +149,104 @@ export function createMockRoundtableService(
     return next
   }
 
+  const FOLLOW_UPS: Record<string, string> = {
+    'One-page waitlist': 'I’ll have a first draft ready by Tuesday.',
+    'Full product site': 'I’ll block out the next three weeks around it.',
+    'Newsletter swaps': 'I’ll draft a short pitch for three newsletters.',
+    'Referral reward': 'I’ll write the invite your readers will share.',
+    'Part-time contractor': 'I’ll outline the first project for them.',
+    'Full-time hire': 'I’ll draft the job description.',
+    'Try a small version': 'I’ll break that into three steps for today.',
+    'Research first': 'I’ll put together a short comparison.',
+  }
+
+  const followUpForDecision = (table: Table): Table => {
+    const decision = table.conversation.decision
+    if (!decision || decision.status !== 'resolved' || !decision.choice) {
+      return table
+    }
+
+    let botId = table.botIds[0]
+    let text = CUSTOM_FOLLOW_UP
+    let choiceLabel = ''
+    if (decision.choice.kind === 'option') {
+      const choice = decision.choice
+      const option = decision.options.find((item) => item.id === choice.optionId)
+      botId = option?.backerBotIds[0] ?? botId
+      choiceLabel = option?.title ?? ''
+      text = (option && FOLLOW_UPS[option.title]) || 'I’ll turn that choice into a first step.'
+    } else {
+      choiceLabel = decision.choice.text
+    }
+
+    const hasFollowUp = table.conversation.timeline.some(
+      (entry) =>
+        entry.kind === 'message' &&
+        entry.message.kind === 'bot' &&
+        entry.message.text === text,
+    )
+    if (hasFollowUp) {
+      return table
+    }
+
+    const conversation = {
+      ...table.conversation,
+      timeline: [
+        ...table.conversation.timeline,
+        {
+          kind: 'message' as const,
+          message: {
+            id: createId('msg'),
+            kind: 'bot' as const,
+            botId: botId ?? 'maya',
+            text,
+            createdAt: isoNow(),
+          },
+        },
+      ],
+    }
+    return {
+      ...withConversation(table, conversation),
+      summary: {
+        ...table.summary,
+        shortLine: choiceLabel || table.summary.shortLine,
+        facts: table.summary.facts.map((fact) =>
+          fact.value === 'Open' ? { ...fact, value: choiceLabel || fact.value } : fact,
+        ),
+      },
+    }
+  }
+
   const settleDecision = (tableId: TableId) => {
+    if (pausedUndoMs.has(tableId)) {
+      return
+    }
     const table = snapshot.tables.find((item) => item.id === tableId)
     if (!table) {
       return
     }
     const conversation = tickUndoWindow(table.conversation, now())
     if (conversation !== table.conversation) {
-      replaceTable(withConversation(table, conversation))
+      replaceTable(followUpForDecision(withConversation(table, conversation)))
     }
   }
 
-  const scheduleUndo = (tableId: TableId) => {
+  const clearUndoTimer = (tableId: TableId) => {
     const existing = undoTimers.get(tableId)
     if (existing) {
       clearTimeout(existing)
+      undoTimers.delete(tableId)
     }
+  }
+
+  const scheduleUndo = (tableId: TableId, delayMs = UNDO_WINDOW_MS) => {
+    clearUndoTimer(tableId)
+    pausedUndoMs.delete(tableId)
     const timer = setTimeout(() => {
       undoTimers.delete(tableId)
       settleDecision(tableId)
-    }, UNDO_WINDOW_MS)
+    }, delayMs)
     undoTimers.set(tableId, timer)
-  }
-
-  const openingTurns = (prompt: string, botIds: BotId[]) => {
-    const discussionId = createId('disc')
-    const decision: Decision = {
-      id: createId('dec'),
-      question: 'How should we start?',
-      status: 'open',
-      options: [
-        {
-          id: createId('opt'),
-          title: 'A quick first draft',
-          detail: 'Today',
-          reason: 'A small start is cheaper to change.',
-          backerBotIds: botIds.slice(0, 2),
-        },
-        {
-          id: createId('opt'),
-          title: 'A detailed plan',
-          detail: 'This week',
-          reason: 'A quick draft might miss the bigger picture.',
-          backerBotIds: botIds.slice(2, 3),
-        },
-      ],
-    }
-    const discussion: Discussion = {
-      id: discussionId,
-      status: 'live',
-      participantBotIds: botIds,
-      lines: [],
-    }
-    const speaker = botIds[0]
-    return [
-      ...botIds.map((botId) => ({ kind: 'join' as const, botId })),
-      ...(speaker
-        ? [
-            {
-              kind: 'botMessage' as const,
-              botId: speaker,
-              text: `Happy to help with this. Let’s settle the first step together.`,
-            },
-          ]
-        : []),
-      { kind: 'startDiscussion' as const, discussion },
-      ...botIds.flatMap((botId, index) => [
-        {
-          kind: 'discussionLine' as const,
-          discussionId,
-          line: {
-            botId,
-            text:
-              index === 0
-                ? `I’d start small on “${prompt}”.`
-                : 'Agreed. Let’s keep the first step cheap to change.',
-          },
-        },
-      ]),
-      {
-        kind: 'endDiscussion' as const,
-        discussionId,
-        conclusion: 'Most favor starting with a quick first draft.',
-        dissent: botIds[2]
-          ? { botId: botIds[2], reason: 'A quick draft might miss the bigger picture.' }
-          : undefined,
-      },
-      { kind: 'openDecision' as const, decision },
-    ]
   }
 
   const restoreUndoWindows = () => {
@@ -189,16 +260,17 @@ export function createMockRoundtableService(
         settleDecision(table.id)
         continue
       }
-      const timer = setTimeout(() => {
-        undoTimers.delete(table.id)
-        settleDecision(table.id)
-      }, remainingMs)
-      undoTimers.set(table.id, timer)
+      scheduleUndo(table.id, remainingMs)
     }
   }
 
   persist()
   restoreUndoWindows()
+  if (!autoAdvance) {
+    for (const table of snapshot.tables) {
+      scheduleTurns(table.id)
+    }
+  }
 
   return {
     async listTables(query) {
@@ -220,13 +292,20 @@ export function createMockRoundtableService(
 
     async createTable({ prompt }) {
       const trimmed = prompt.trim()
-      const botIds = DEFAULT_NEW_TABLE_BOT_IDS.filter((botId) =>
-        snapshot.bots.some((bot) => bot.id === botId),
-      )
+      const scenario = scenarioForPrompt(trimmed)
+      const available = new Set(snapshot.bots.map((bot) => bot.id))
+      const botIds = scenario.botIds.filter((botId) => available.has(botId))
+      const playable = {
+        ...scenario,
+        botIds,
+        openingBotId: botIds.includes(scenario.openingBotId)
+          ? scenario.openingBotId
+          : (botIds[0] ?? scenario.openingBotId),
+      }
       let conversation = createEmptyConversation([])
       conversation = {
         ...conversation,
-        pendingTurns: openingTurns(trimmed, botIds),
+        pendingTurns: openingTurnsForScenario(playable),
         timeline: [
           {
             kind: 'message',
@@ -245,19 +324,18 @@ export function createMockRoundtableService(
 
       const table: Table = {
         id: createId('table'),
-        title: titleFromPrompt(trimmed),
+        title: scenario.title,
         prompt: trimmed,
         botIds: conversation.seatedBotIds,
-        summary: {
-          shortLine: 'Next step open',
-          facts: [{ label: 'Next step', value: 'Open' }],
-        },
+        summary: scenario.summary,
         conversation,
         updatedAt: isoNow(),
         lastPreview: trimmed,
       }
       snapshot = { ...snapshot, tables: [table, ...snapshot.tables] }
       persist()
+      notify(table)
+      scheduleTurns(table.id)
       return table
     },
 
@@ -359,14 +437,29 @@ export function createMockRoundtableService(
       const table = getTableOrThrow(tableId)
       const next = withConversation(
         table,
-        interject(table.conversation, text, isoNow()),
+        interject(table.conversation, text, isoNow(), replyIndex),
       )
+      replyIndex += 1
       replaceTable(next)
+      if (autoAdvance && next.conversation.pendingTurns.length > 0) {
+        const advanced = withConversation(
+          next,
+          runPendingTurns(next.conversation, isoNow()),
+        )
+        replaceTable(advanced)
+        return advanced
+      }
+      scheduleTurns(tableId)
       return next
     },
 
     async stopConversation(tableId) {
       const table = getTableOrThrow(tableId)
+      const timer = turnTimers.get(tableId)
+      if (timer) {
+        clearTimeout(timer)
+        turnTimers.delete(tableId)
+      }
       const next = withConversation(table, stopConversation(table.conversation))
       replaceTable(next)
       return next
@@ -380,6 +473,7 @@ export function createMockRoundtableService(
       }
       const next = withConversation(table, conversation)
       replaceTable(next)
+      scheduleTurns(tableId)
       return next
     },
 
@@ -410,16 +504,63 @@ export function createMockRoundtableService(
     },
 
     async undoDecision(tableId) {
-      const timer = undoTimers.get(tableId)
-      if (timer) {
-        clearTimeout(timer)
-        undoTimers.delete(tableId)
-      }
+      clearUndoTimer(tableId)
+      pausedUndoMs.delete(tableId)
       settleDecision(tableId)
       const table = getTableOrThrow(tableId)
       const next = withConversation(table, undoOpenDecision(table.conversation, now()))
       replaceTable(next)
       return next
+    },
+
+    async pauseDecisionUndo(tableId) {
+      const table = getTableOrThrow(tableId)
+      const decision = table.conversation.decision
+      if (decision?.status !== 'pending' || decision.undoExpiresAt === undefined) {
+        return table
+      }
+      if (!pausedUndoMs.has(tableId)) {
+        pausedUndoMs.set(tableId, Math.max(0, decision.undoExpiresAt - now()))
+        clearUndoTimer(tableId)
+      }
+      return table
+    },
+
+    async resumeDecisionUndo(tableId) {
+      const remaining = pausedUndoMs.get(tableId)
+      const table = getTableOrThrow(tableId)
+      if (remaining === undefined) {
+        return table
+      }
+      pausedUndoMs.delete(tableId)
+      const decision = table.conversation.decision
+      if (decision?.status !== 'pending') {
+        return table
+      }
+      const nextDecision = {
+        ...decision,
+        undoExpiresAt: now() + remaining,
+      }
+      const next = withConversation(table, {
+        ...table.conversation,
+        decision: nextDecision,
+      })
+      replaceTable(next)
+      if (remaining <= 0) {
+        settleDecision(tableId)
+        return snapshot.tables.find((item) => item.id === tableId) ?? next
+      }
+      scheduleUndo(tableId, remaining)
+      return next
+    },
+
+    subscribeToTable(tableId, listener) {
+      const current = listeners.get(tableId) ?? new Set()
+      current.add(listener)
+      listeners.set(tableId, current)
+      return () => {
+        current.delete(listener)
+      }
     },
   }
 }

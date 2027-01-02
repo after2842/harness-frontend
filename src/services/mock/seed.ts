@@ -188,6 +188,14 @@ export function createFreshSnapshot(): RoundtableSnapshot {
   }
 }
 
+function hoursAgo(now: Date, hours: number): string {
+  return new Date(now.getTime() - hours * 60 * 60 * 1000).toISOString()
+}
+
+function daysAgo(now: Date, days: number): string {
+  return new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString()
+}
+
 export function createSeedSnapshot(now = new Date()): RoundtableSnapshot {
   const iso = now.toISOString()
 
@@ -197,7 +205,7 @@ export function createSeedSnapshot(now = new Date()): RoundtableSnapshot {
     prompt: 'We launch in 6 weeks with $2,000. Where do I start?',
     botIds: ['maya', 'theo', 'iris'],
     summary: {
-      shortLine: 'Mar 12 · $2,000',
+      shortLine: 'Mar 12 · $2,000 · Launch page open',
       facts: [
         { label: 'Launch date', value: 'March 12' },
         { label: 'Budget', value: '$2,000' },
@@ -236,7 +244,7 @@ export function createSeedSnapshot(now = new Date()): RoundtableSnapshot {
       'Issue 12 is drafted.',
       iso,
     ),
-    updatedAt: iso,
+    updatedAt: hoursAgo(now, 2),
     lastPreview: 'Wren: Issue 12 is drafted',
   }
 
@@ -258,7 +266,7 @@ export function createSeedSnapshot(now = new Date()): RoundtableSnapshot {
       '3 candidates to review.',
       iso,
     ),
-    updatedAt: iso,
+    updatedAt: daysAgo(now, 2),
     lastPreview: 'Leo: 3 candidates to review',
   }
 
@@ -277,7 +285,7 @@ export function createSeedSnapshot(now = new Date()): RoundtableSnapshot {
       'March is on track.',
       iso,
     ),
-    updatedAt: iso,
+    updatedAt: daysAgo(now, 3),
     lastPreview: 'Otis: March is on track',
   }
 

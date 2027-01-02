@@ -97,6 +97,18 @@ describe('conversation state machine', () => {
     expect(continuedKinds).toEqual(['user', 'discussion', 'user', 'bot', 'discussion'])
   })
 
+  it('keeps ask-only until the user clears it', () => {
+    const asked = { ...discussingState(), askOnlyBotId: 'theo', pendingTurns: [] }
+    const next = interject(asked, 'Theo, what do you think?', NOW)
+    expect(next.askOnlyBotId).toBe('theo')
+    const reply = next.timeline.at(-1)
+    expect(reply?.kind).toBe('message')
+    if (reply?.kind === 'message' && reply.message.kind === 'bot') {
+      expect(reply.message.botId).toBe('theo')
+      expect(reply.message.text).toBe('Noted. I’ll keep that in mind as we go.')
+    }
+  })
+
   it('resolves a decision only through an explicit custom answer', () => {
     const state: ConversationState = {
       ...createEmptyConversation(['maya', 'theo', 'iris']),

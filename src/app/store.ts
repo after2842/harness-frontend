@@ -1,6 +1,7 @@
 import { createContext } from 'react'
 import { createStore } from 'zustand/vanilla'
 import type { Bot, BotDraft, RoundtableService, Table, TableListItem } from '@/services'
+import { toTableListItem } from '@/features/tables/model/tables'
 
 export type TableLoadState = {
   table: Table | null
@@ -31,6 +32,15 @@ export type RoundtableStore = {
   createBot: (draft: BotDraft, tableId?: string) => Promise<Bot>
   editBot: (botId: string, draft: BotDraft) => Promise<void>
   askOnlyBot: (tableId: string, botId: string | null) => Promise<void>
+  sendMessage: (tableId: string, text: string) => Promise<void>
+  stopConversation: (tableId: string) => Promise<void>
+  resumeConversation: (tableId: string) => Promise<void>
+  chooseDecision: (tableId: string, optionId: string) => Promise<void>
+  customAnswerDecision: (tableId: string, text: string) => Promise<void>
+  undoDecision: (tableId: string) => Promise<void>
+  pauseDecisionUndo: (tableId: string) => Promise<void>
+  resumeDecisionUndo: (tableId: string) => Promise<void>
+  subscribeToTable: (tableId: string, listener: (table: Table) => void) => () => void
 }
 
 export type RoundtableStoreApi = ReturnType<typeof createRoundtableStore>
@@ -51,8 +61,13 @@ function errorMessage(error: unknown, fallback: string): string {
 export function createRoundtableStore(service: RoundtableService) {
   return createStore<RoundtableStore>((set, get) => {
     const rememberTable = (table: Table) => {
+      const item = toTableListItem(table)
+      const tables = get().tables.some((entry) => entry.id === table.id)
+        ? get().tables.map((entry) => (entry.id === table.id ? item : entry))
+        : [item, ...get().tables]
       set({
         actionError: null,
+        tables,
         tableLoads: {
           ...get().tableLoads,
           [table.id]: { table, loading: false, error: null, missing: false },
@@ -117,6 +132,9 @@ export function createRoundtableStore(service: RoundtableService) {
           if (get().currentTableId !== tableId) {
             return
           }
+          if (table) {
+            rememberTable(table)
+          }
           set({
             tableLoads: {
               ...get().tableLoads,
@@ -148,6 +166,10 @@ export function createRoundtableStore(service: RoundtableService) {
 
       async refreshTable(tableId) {
         const table = await service.getTable(tableId)
+        if (table) {
+          rememberTable(table)
+          return
+        }
         set({
           tableLoads: {
             ...get().tableLoads,
@@ -155,7 +177,7 @@ export function createRoundtableStore(service: RoundtableService) {
               table,
               loading: false,
               error: null,
-              missing: table === null,
+              missing: true,
             },
           },
         })
@@ -250,6 +272,65 @@ export function createRoundtableStore(service: RoundtableService) {
           (nextService) => nextService.askOnlyBot({ tableId, botId }),
           'Could not ask only that bot.',
         )
+      },
+
+      async sendMessage(tableId, text) {
+        await applyTableAction(
+          (nextService) => nextService.sendMessage({ tableId, text }),
+          'Could not send that message.',
+        )
+      },
+
+      async stopConversation(tableId) {
+        await applyTableAction(
+          (nextService) => nextService.stopConversation(tableId),
+          'Could not stop the bots.',
+        )
+      },
+
+      async resumeConversation(tableId) {
+        await applyTableAction(
+          (nextService) => nextService.resumeConversation(tableId),
+          'Could not resume the discussion.',
+        )
+      },
+
+      async chooseDecision(tableId, optionId) {
+        await applyTableAction(
+          (nextService) => nextService.chooseDecision(tableId, optionId),
+          'Could not save that choice.',
+        )
+      },
+
+      async customAnswerDecision(tableId, text) {
+        await applyTableAction(
+          (nextService) => nextService.customAnswerDecision(tableId, text),
+          'Could not save that answer.',
+        )
+      },
+
+      async undoDecision(tableId) {
+        await applyTableAction(
+          (nextService) => nextService.undoDecision(tableId),
+          'Could not undo that choice.',
+        )
+      },
+
+      async pauseDecisionUndo(tableId) {
+        const table = await service.pauseDecisionUndo(tableId)
+        rememberTable(table)
+      },
+
+      async resumeDecisionUndo(tableId) {
+        const table = await service.resumeDecisionUndo(tableId)
+        rememberTable(table)
+      },
+
+      subscribeToTable(tableId, listener) {
+        return service.subscribeToTable(tableId, (table) => {
+          rememberTable(table)
+          listener(table)
+        })
       },
     }
   })
